@@ -14,6 +14,7 @@ import '../services/live_refresh.dart';
 import '../widgets/obsidian_chart_interactive_wrapper.dart';
 import '../widgets/obsidian_share_modal.dart';
 import '../widgets/obsidian_3d_graph_view.dart';
+import 'graph_sources.dart';
 
 // Reserved fields that are metadata, not graphable
 const _reserved = {'eventKey', 'matchKey', 'matchNumber', 'targetTeamNumber'};
@@ -398,7 +399,8 @@ class _GraphsScreenState extends State<GraphsScreen> with LiveRefresh<GraphsScre
   void _updateDatasource(String newSource) {
     setState(() {
       _datasource = newSource;
-      if (newSource == 'epa' || newSource == 'opr') {
+      // OPR is one number per team, so only Team averages apply.
+      if (newSource == 'opr') {
         _dataView = 'averages';
       }
       _metrics = _buildMetrics(_config);
@@ -410,9 +412,10 @@ class _GraphsScreenState extends State<GraphsScreen> with LiveRefresh<GraphsScre
   }
 
   void _updateGraphTypeAvailability() {
-    final isAverages = _dataView == 'averages' || _datasource == 'epa' || _datasource == 'opr';
-    if (isAverages && !_is3DMode && _selectedGraphTypes.contains('line')) {
+    final isAverages = _dataView == 'averages' || _datasource == 'opr';
+    if (isAverages && !_is3DMode) {
       _selectedGraphTypes.remove('line');
+      _selectedGraphTypes.remove('area');
     }
   }
 
@@ -423,6 +426,19 @@ class _GraphsScreenState extends State<GraphsScreen> with LiveRefresh<GraphsScre
         GraphMetric(id: 'score_auto', label: 'Auto xP', kind: 'score', scope: 'auto'),
         GraphMetric(id: 'score_teleop', label: 'Teleop xP', kind: 'score', scope: 'teleop'),
         GraphMetric(id: 'score_endgame', label: 'Endgame xP', kind: 'score', scope: 'endgame'),
+      ];
+    }
+    if (_datasource == 'epa') {
+      return const [
+        GraphMetric(id: 'score_total', label: 'Total EPA', kind: 'score', scope: 'total'),
+        GraphMetric(id: 'score_auto', label: 'Auto EPA', kind: 'score', scope: 'auto'),
+        GraphMetric(id: 'score_teleop', label: 'Teleop EPA', kind: 'score', scope: 'teleop'),
+        GraphMetric(id: 'score_endgame', label: 'Endgame EPA', kind: 'score', scope: 'endgame'),
+      ];
+    }
+    if (_datasource == 'opr') {
+      return const [
+        GraphMetric(id: 'score_total', label: 'OPR', kind: 'score', scope: 'total'),
       ];
     }
     if (_datasource == 'all') {
@@ -968,7 +984,7 @@ class _GraphsScreenState extends State<GraphsScreen> with LiveRefresh<GraphsScre
     final effectiveUsexP = !isFtc && (_settings?.useMatch13xP == true || widget.apiService.currentSettings?.useMatch13xP == true);
     final effectiveUseOpr = _settings?.useTbaOpr == true || widget.apiService.currentSettings?.useTbaOpr == true;
     final showDatasource = effectiveUseEpa || effectiveUsexP || effectiveUseOpr;
-    final isAverages = _dataView == 'averages' || _datasource == 'epa' || _datasource == 'opr';
+    final isAverages = _dataView == 'averages' || _datasource == 'opr';
 
     return SingleChildScrollView(
       controller: _scrollController,
@@ -1253,8 +1269,8 @@ class _GraphsScreenState extends State<GraphsScreen> with LiveRefresh<GraphsScre
                 ),
                 const SizedBox(height: 8),
 
-                // Metric dropdown(s) (for scouted, xP, and all)
-                if (_datasource == 'scouted' || _datasource == 'xP' || _datasource == 'exp' || _datasource == 'all') ...[
+                // Metric dropdown(s) and view (every source with per-match history; OPR has none)
+                if (_datasource != 'opr') ...[
                   if (_is3DMode) ...[
                     _buildAxisDropdown('X Axis Metric', _metricX, (m) => setState(() => _metricX = m)),
                     const SizedBox(height: 10),
@@ -1594,24 +1610,23 @@ class _GraphsScreenState extends State<GraphsScreen> with LiveRefresh<GraphsScre
     final metric = _selectedMetric;
     final isScouted = _datasource == 'scouted';
     final metricLabel = metric?.label ?? 'Metric';
-    final viewTitle = _dataView == 'matches' ? 'Match-by-match' : 'Team averages';
+    final isDistribution = graphType == 'box' || graphType == 'violin' || graphType == 'histogram';
+    final viewTitle = (_dataView == 'matches' || (!isScouted && isDistribution)) ? 'Match-by-match' : 'Team averages';
 
-    final title = (_datasource == 'xP' || _datasource == 'exp' || _datasource == 'all')
-        ? '${_getDatasourceLabel(_datasource)} ($metricLabel) — ${graphType.toUpperCase()} ($viewTitle)'
-        : (isScouted
-            ? '$metricLabel — ${graphType.toUpperCase()}'
-            : '${_getDatasourceLabel(_datasource)} — ${graphType.toUpperCase()} ($viewTitle)');
+    final title = isScouted
+        ? '$metricLabel — ${graphType.toUpperCase()}'
+        : '${_getDatasourceLabel(_datasource)} ($metricLabel) — ${graphType.toUpperCase()} ($viewTitle)';
 
     // 0. 3D Viewport rendering
     if (_is3DMode) {
-      if (_datasource == 'epa' || _datasource == 'opr') {
+      if (_datasource == 'opr') {
         return ObsidianGlassCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('3D ${graphType.toUpperCase()}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: ObsidianUITheme.getPrimaryTextColor(context))),
               const SizedBox(height: 12),
-              _buildNotice('3D X/Y/Z axes require multiple distinct metrics. Switch Data Source to Scouted Data, Match 13 xP, or All Sources.'),
+              _buildNotice('3D X/Y/Z axes require multiple distinct metrics. OPR is a single number per team. Switch Data Source to Scouted Data, Statbotics EPA, Match 13 xP, or All Sources.'),
             ],
           ),
         );
@@ -1619,8 +1634,8 @@ class _GraphsScreenState extends State<GraphsScreen> with LiveRefresh<GraphsScre
       return _build3DGraphCard(graphType);
     }
 
-    // 1. Line graph restriction for averages
-    if (graphType == 'line' && (_dataView == 'averages' || _datasource == 'epa' || _datasource == 'opr')) {
+    // 1. Line/area restriction for averages
+    if ((graphType == 'line' || graphType == 'area') && (_dataView == 'averages' || _datasource == 'opr')) {
       return ObsidianGlassCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1628,20 +1643,6 @@ class _GraphsScreenState extends State<GraphsScreen> with LiveRefresh<GraphsScre
             Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: ObsidianUITheme.getPrimaryTextColor(context))),
             const SizedBox(height: 12),
             _buildNotice(context.tr('graphs.line_not_supported_averages', 'Line graphs are not supported for Team averages because they require multiple data points across matches. Switch to Match-by-match view to use Line graphs.')),
-          ],
-        ),
-      );
-    }
-
-    // 2. Check Non-scouted distributions
-    if (!isScouted && (graphType == 'box' || graphType == 'violin' || graphType == 'histogram')) {
-      return ObsidianGlassCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: ObsidianUITheme.getPrimaryTextColor(context))),
-            const SizedBox(height: 12),
-            _buildNotice('Distribution graphs are only supported for Scouted Data.'),
           ],
         ),
       );
@@ -1676,217 +1677,115 @@ class _GraphsScreenState extends State<GraphsScreen> with LiveRefresh<GraphsScre
     );
   }
 
-  Widget _renderNonScoutedGraph(String graphType, {String title = ''}) {
-    final selectedNums = _selectedTeams.toList();
+  /// Context for GraphSources: what this screen knows about teams, external stats and scouted entries.
+  GraphSourceContext _sourceContext(GraphMetric metric) {
     final isFtc = (_settings?.program ?? widget.apiService.currentProgram).toUpperCase() == 'FTC';
-    final effectiveUseEpa = !isFtc && (_settings?.useStatboticsEpa == true || widget.apiService.currentSettings?.useStatboticsEpa == true);
-    final effectiveUsexP = !isFtc && (_settings?.useMatch13xP == true || widget.apiService.currentSettings?.useMatch13xP == true);
-    final effectiveUseOpr = _settings?.useTbaOpr == true || widget.apiService.currentSettings?.useTbaOpr == true;
-    final rawMatch13History = _statsHistory?.match13History ?? [];
+    final settings = widget.apiService.currentSettings;
+    final entries = _getFilteredEntriesForTeams();
+    bool isScoutedMetric(GraphMetric m) => m.kind != 'category' && !m.id.startsWith('ext_');
+    return GraphSourceContext(
+      datasource: _datasource,
+      dataView: _dataView,
+      sort: _sort,
+      metric: metric,
+      teams: _selectedTeams.toList(),
+      teamMap: _teamMap,
+      statsHistory: _statsHistory,
+      isFtc: isFtc,
+      enableEpa: !isFtc && (_settings?.useStatboticsEpa == true || settings?.useStatboticsEpa == true),
+      enablexP: !isFtc && (_settings?.useMatch13xP == true || settings?.useMatch13xP == true),
+      enableOpr: _settings?.useTbaOpr == true || settings?.useTbaOpr == true,
+      scoutedMatches: (team, m) {
+        if (!isScoutedMetric(m)) return const [];
+        final teamEntries = entries
+            .where((e) => e.targetTeamNumber == team && _metricValue(e, m) != null)
+            .toList()
+          ..sort((a, b) => _matchSortKey(a.matchKey, a.matchNumber).compareTo(_matchSortKey(b.matchKey, b.matchNumber)));
+        return teamEntries.asMap().entries.map((e) {
+          final entry = e.value;
+          final matchLabel = _matchLabel(entry.matchKey, entry.matchNumber, e.key);
+          final label = entry.isPrescout ? '$matchLabel (${entry.eventKey ?? 'Prescout'})' : matchLabel;
+          return SourcePoint(label, getMatchSortWeightFromLabel(label), _metricValue(entry, m)!);
+        }).toList();
+      },
+      scoutedAverage: (team, m) {
+        if (!isScoutedMetric(m)) return null;
+        final vals = entries.where((e) => e.targetTeamNumber == team).map((e) => _metricValue(e, m)).whereType<double>().toList();
+        if (vals.isNotEmpty) return vals.reduce((a, b) => a + b) / vals.length;
+        return GraphSources.scopeOf(m) == 'total' ? _teamMap[team]?.averagePoints : null;
+      },
+    );
+  }
 
-    // --- MATCH-BY-MATCH RENDERING ---
-    if (_dataView == 'matches') {
-      if (_datasource == 'xP' || _datasource == 'exp') {
-        if (rawMatch13History.isEmpty) {
-          return _buildNotice('No Match 13 match data available for this event.');
-        }
+  /// Graphs for Statbotics EPA, Match 13 xP, OPR and All Sources. Only values the sources really have
+  /// are drawn; anything else gets a notice saying what is missing.
+  Widget _renderNonScoutedGraph(String graphType, {String title = ''}) {
+    final metric = _selectedMetric ?? (_metrics.isNotEmpty ? _metrics.first : const GraphMetric(id: 'score_total', label: 'Total points', kind: 'score', scope: 'total'));
+    final ctx = _sourceContext(metric);
+    if (GraphSources.sourcesFor(ctx).isEmpty) return _buildNotice('Unknown data source.');
+    if (GraphSources.scopeOf(metric) == null) return _buildNotice('This metric is not available for this data source.');
 
-        final seriesList = <GraphSeries>[];
-        for (final teamNum in selectedNums) {
-          final teamMatches = <({String label, double value, int sortWeight})>[];
-          for (final matchObj in rawMatch13History) {
-            final teamData = extractTeamxPData(matchObj, teamNum);
-            if (teamData == null) continue;
+    final isDistribution = graphType == 'box' || graphType == 'violin' || graphType == 'histogram';
+    if (_dataView == 'matches' || isDistribution) {
+      final series = GraphSources.perMatchSeries(ctx);
+      if (series.isEmpty) return _buildNotice(GraphSources.noPerMatchNotice(ctx));
 
-            final matchKey = (matchObj is Map) ? (matchObj['key'] ?? matchObj['matchKey'] ?? matchObj['match_key'] ?? matchObj['match'] ?? '').toString() : '';
-            final label = formatMatchKeyToLabel(matchKey);
-            final sortWeight = getMatchSortWeightFromLabel(label);
-            final val = getTeamxPMetricValue(teamData, _selectedMetric?.id ?? 'score_total');
-            teamMatches.add((label: label, value: val, sortWeight: sortWeight));
-          }
-
-          teamMatches.sort((a, b) => a.sortWeight.compareTo(b.sortWeight));
-
-          if (teamMatches.isNotEmpty) {
-            seriesList.add(GraphSeries(
-              name: 'Team $teamNum',
-              x: teamMatches.map((m) => m.label).toList(),
-              y: teamMatches.map((m) => m.value).toList(),
-            ));
-          }
-        }
-
-        if (seriesList.isEmpty) {
-          return _buildNotice('No Match 13 match data found for the selected teams.');
-        }
-
-        if (graphType == 'bar') {
-          return _buildGroupedBarChart(seriesList, title: title);
-        } else if (graphType == 'line' || graphType == 'scatter' || graphType == 'area') {
-          return _buildLineOrScatterChart(seriesList, mode: graphType, title: title);
-        } else {
-          return _buildNotice('Unsupported graph type for Match-by-match view.');
-        }
+      if (graphType == 'box' || graphType == 'violin') {
+        final stats = series.map((s) => DistributionStats.fromValues(s.name, s.points.map((p) => p.value).toList())).toList();
+        return _buildDistributionCards(stats, isViolin: graphType == 'violin', title: title);
       }
-
-      if (_datasource == 'all') {
-        final metric = _selectedMetric ?? const GraphMetric(id: 'score_total', label: 'Total points', kind: 'score', scope: 'total');
-        final filteredEntries = _getFilteredEntriesForTeams();
-        final seriesList = <GraphSeries>[];
-
-        for (final teamNum in selectedNums) {
-          // 1. Scouted series
-          final teamEntries = filteredEntries.where((e) => e.targetTeamNumber == teamNum).toList();
-          final validScouted = teamEntries
-              .where((e) => _metricValue(e, metric) != null)
-              .toList()
-            ..sort((a, b) {
-              if (a.matchPlayedTime != null && b.matchPlayedTime != null) {
-                return a.matchPlayedTime!.compareTo(b.matchPlayedTime!);
-              }
-              final aEvent = a.eventKey ?? '';
-              final bEvent = b.eventKey ?? '';
-              if (aEvent != bEvent) return aEvent.compareTo(bEvent);
-              return _matchSortKey(a.matchKey, a.matchNumber).compareTo(_matchSortKey(b.matchKey, b.matchNumber));
-            });
-
-          if (validScouted.isNotEmpty) {
-            seriesList.add(GraphSeries(
-              name: 'Team $teamNum (Scouted)',
-              x: validScouted.asMap().entries.map((e) {
-                final entry = e.value;
-                final matchLabel = _matchLabel(entry.matchKey, entry.matchNumber, e.key);
-                final eventLabel = entry.isPrescout ? (entry.eventKey ?? 'Prescout') : '';
-                return eventLabel.isNotEmpty ? '$matchLabel ($eventLabel)' : matchLabel;
-              }).toList(),
-              y: validScouted.map((e) => _metricValue(e, metric) ?? 0.0).toList(),
-            ));
-          }
-
-          // 2. Match 13 xP series
-          if (effectiveUsexP && rawMatch13History.isNotEmpty) {
-            final xPMatches = <({String label, double value, int sortWeight})>[];
-            for (final matchObj in rawMatch13History) {
-              final teamData = extractTeamxPData(matchObj, teamNum);
-              if (teamData == null) continue;
-
-              final matchKey = (matchObj is Map) ? (matchObj['key'] ?? matchObj['matchKey'] ?? matchObj['match_key'] ?? matchObj['match'] ?? '').toString() : '';
-              final label = formatMatchKeyToLabel(matchKey);
-              final sortWeight = getMatchSortWeightFromLabel(label);
-              final val = getTeamxPMetricValue(teamData, metric.id);
-              xPMatches.add((label: label, value: val, sortWeight: sortWeight));
-            }
-
-            xPMatches.sort((a, b) => a.sortWeight.compareTo(b.sortWeight));
-
-            if (xPMatches.isNotEmpty) {
-              seriesList.add(GraphSeries(
-                name: 'Team $teamNum (Match 13 xP)',
-                x: xPMatches.map((m) => m.label).toList(),
-                y: xPMatches.map((m) => m.value).toList(),
-              ));
-            }
-          }
-        }
-
-        if (seriesList.isEmpty) {
-          return _buildNotice('No match data found for the selected teams.');
-        }
-
-        if (graphType == 'bar') {
-          return _buildGroupedBarChart(seriesList, title: title);
-        } else if (graphType == 'line' || graphType == 'scatter' || graphType == 'area') {
-          return _buildLineOrScatterChart(seriesList, mode: graphType, title: title);
-        } else {
-          return _buildNotice('Unsupported graph type for Match-by-match view.');
-        }
+      if (graphType == 'histogram') {
+        return _buildHistogramChart(_binValues(series.expand((s) => s.points.map((p) => p.value)).toList()), title: title);
       }
+      final graphSeries = series
+          .map((s) => GraphSeries(name: s.name, x: s.points.map((p) => p.label).toList(), y: s.points.map((p) => p.value).toList()))
+          .toList();
+      if (graphType == 'bar') return _buildGroupedBarChart(graphSeries, title: title);
+      return _buildLineOrScatterChart(graphSeries, mode: graphType, title: title);
     }
 
-    // --- TEAM AVERAGES RENDERING ---
-    final data = selectedNums.map((teamNum) {
-      final team = _teamMap[teamNum];
-      return (
-        num: teamNum,
-        label: 'Team $teamNum',
-        epa: team?.epa ?? 0.0,
-        xP: team?.xP ?? (team?.match13xP ?? 0.0),
-        opr: team?.opr ?? 0.0,
-        scouted: team?.averagePoints ?? 0.0,
-      );
-    }).toList();
-
-    // Sort based on _sort
-    data.sort((a, b) {
-      if (_sort == 'team_asc') return a.num.compareTo(b.num);
-      if (_sort == 'team_desc') return b.num.compareTo(a.num);
-      double valA = a.scouted;
-      double valB = b.scouted;
-      if (_datasource == 'epa') {
-        valA = a.epa;
-        valB = b.epa;
-      } else if (_datasource == 'xP' || _datasource == 'exp') {
-        valA = a.xP;
-        valB = b.xP;
-      } else if (_datasource == 'opr') {
-        valA = a.opr;
-        valB = b.opr;
-      } else if (_datasource == 'all') {
-        valA = effectiveUseEpa ? a.epa : (effectiveUsexP ? a.xP : (effectiveUseOpr ? a.opr : a.scouted));
-        valB = effectiveUseEpa ? b.epa : (effectiveUsexP ? b.xP : (effectiveUseOpr ? b.opr : b.scouted));
-      }
-      if (_sort == 'value_asc') return valA.compareTo(valB);
-      return valB.compareTo(valA);
-    });
-
-    final labels = data.map((d) => d.label).toList();
-
-    if (graphType == 'bar') {
-      if (_datasource == 'all') {
-        final seriesList = <GraphSeries>[
-          GraphSeries(name: 'Scouted Average', x: labels, y: data.map((d) => d.scouted).toList()),
-          if (effectiveUseEpa)
-            GraphSeries(name: 'Statbotics EPA', x: labels, y: data.map((d) => d.epa).toList()),
-          if (effectiveUsexP)
-            GraphSeries(name: 'Match 13 xP', x: labels, y: data.map((d) => d.xP).toList()),
-          if (effectiveUseOpr)
-            GraphSeries(name: isFtc ? 'FTC Scout OPR' : 'TBA OPR', x: labels, y: data.map((d) => d.opr).toList()),
-        ];
-        return _buildGroupedBarChart(seriesList, title: title);
-      } else {
-        double Function(dynamic d) valExtractor;
-        if (_datasource == 'epa') {
-          valExtractor = (d) => d.epa;
-        } else if (_datasource == 'xP' || _datasource == 'exp') {
-          valExtractor = (d) => d.xP;
-        } else {
-          valExtractor = (d) => d.opr;
-        }
-        final points = data.map((d) => GraphPoint(d.label, valExtractor(d))).toList();
-        return _buildHorizontalBarChart(points, title: title);
-      }
+    // Team averages: bar or scatter, one value per team per source.
+    final result = GraphSources.averageRows(ctx);
+    if (result.rows.isEmpty) return _buildNotice(GraphSources.noAverageNotice(ctx, metric.label));
+    if (graphType == 'bar' && result.sources.length == 1) {
+      final s = result.sources.first;
+      final points = result.rows
+          .where((r) => r.values[s] != null)
+          .map((r) => GraphPoint('Team ${r.team}', r.values[s]!))
+          .toList();
+      return _buildHorizontalBarChart(points, title: title);
     }
-
-    if (graphType == 'scatter' || graphType == 'area') {
-      final seriesList = <GraphSeries>[];
-
-      if (_datasource == 'scouted' || _datasource == 'all') {
-        seriesList.add(GraphSeries(name: 'Scouted Average', x: labels, y: data.map((d) => d.scouted).toList()));
-      }
-      if ((_datasource == 'epa' || _datasource == 'all') && effectiveUseEpa) {
-        seriesList.add(GraphSeries(name: 'Statbotics EPA', x: labels, y: data.map((d) => d.epa).toList()));
-      }
-      if ((_datasource == 'xP' || _datasource == 'exp' || _datasource == 'all') && effectiveUsexP) {
-        seriesList.add(GraphSeries(name: 'Match 13 xP', x: labels, y: data.map((d) => d.xP).toList()));
-      }
-      if ((_datasource == 'opr' || _datasource == 'all') && effectiveUseOpr) {
-        seriesList.add(GraphSeries(name: isFtc ? 'FTC Scout OPR' : 'TBA OPR', x: labels, y: data.map((d) => d.opr).toList()));
-      }
-
-      return _buildLineOrScatterChart(seriesList, mode: graphType, title: title);
+    if (graphType == 'bar' || graphType == 'scatter') {
+      // Each source lists only the teams it has a value for.
+      final graphSeries = result.sources.map((s) {
+        final kept = result.rows.where((r) => r.values[s] != null).toList();
+        return GraphSeries(
+          name: GraphSources.sourceLabel(s, ctx.isFtc),
+          x: kept.map((r) => 'Team ${r.team}').toList(),
+          y: kept.map((r) => r.values[s]!).toList(),
+        );
+      }).toList();
+      if (graphType == 'bar') return _buildGroupedBarChart(graphSeries, title: title);
+      return _buildLineOrScatterChart(graphSeries, mode: 'scatter', title: title);
     }
-
     return _buildNotice('Unsupported graph format.');
+  }
+
+  List<HistogramBin> _binValues(List<double> values) {
+    if (values.isEmpty) return [];
+    final minVal = values.reduce(min);
+    final maxVal = values.reduce(max);
+    if (minVal == maxVal) {
+      return [HistogramBin(rangeLabel: minVal.toStringAsFixed(1), start: minVal, end: maxVal, count: values.length)];
+    }
+    const binCount = 6;
+    final binWidth = (maxVal - minVal) / binCount;
+    return List.generate(binCount, (i) {
+      final start = minVal + i * binWidth;
+      final end = start + binWidth;
+      final count = values.where((v) => i == binCount - 1 ? (v >= start && v <= end) : (v >= start && v < end)).length;
+      return HistogramBin(rangeLabel: '${start.toStringAsFixed(1)}-${end.toStringAsFixed(1)}', start: start, end: end, count: count);
+    });
   }
 
   Widget _renderScoutedGraph(String graphType, GraphMetric metric, List<ScoutingEntryModel> entries, {String title = ''}) {
@@ -3068,24 +2967,10 @@ class _GraphsScreenState extends State<GraphsScreen> with LiveRefresh<GraphsScre
     );
   }
 
-  double _resolveTeamExternalMetric(int teamNumber, GraphMetric m) {
-    final tm = _teamMap[teamNumber];
-    if (m.id == 'ext_epa') return tm?.epa ?? 0.0;
-    if (m.id == 'ext_xP' || m.id == 'ext_exp') {
-      final rawHistory = _statsHistory?.match13History ?? [];
-      double sum = 0.0;
-      int cnt = 0;
-      for (final matchObj in rawHistory) {
-        final td = extractTeamxPData(matchObj, teamNumber);
-        if (td == null) continue;
-        sum += getTeamxPMetricValue(td, 'score_total');
-        cnt++;
-      }
-      if (cnt > 0) return sum / cnt;
-      return tm?.xP ?? (tm?.match13xP ?? 0.0);
-    }
-    if (m.id == 'ext_opr') return tm?.opr ?? 0.0;
-    return 0.0;
+  /// An "ext_*" metric's value for one team, or null when that source has nothing for the team.
+  double? _resolveTeamExternalMetric(int teamNumber, GraphMetric m) {
+    final source = m.id == 'ext_epa' ? 'epa' : (m.id == 'ext_opr' ? 'opr' : 'xP');
+    return GraphSources.teamValue(_sourceContext(m), source, teamNumber);
   }
 
   double? _resolveEntryOrTeamMetric(ScoutingEntryModel entry, int teamNumber, GraphMetric m) {
@@ -3160,10 +3045,13 @@ class _GraphsScreenState extends State<GraphsScreen> with LiveRefresh<GraphsScre
         } else if (_dataView != 'matches' && !forcePerTeamMatches) {
           final tm = _teamMap[t];
           if (tm != null && tm.averagePoints != null) {
-            final fx = mx.scope == 'total' ? tm.averagePoints! : (mx.id.startsWith('ext_') ? _resolveTeamExternalMetric(t, mx) : 0.0);
-            final fy = my.scope == 'total' ? tm.averagePoints! : (my.id.startsWith('ext_') ? _resolveTeamExternalMetric(t, my) : 0.0);
-            final fz = mz.scope == 'total' ? tm.averagePoints! : (mz.id.startsWith('ext_') ? _resolveTeamExternalMetric(t, mz) : 0.0);
-            teamAverages.add((team: t, x: fx, y: fy, z: fz, matchPts: const []));
+            // Without entries only the server's total average exists; other axes have no value.
+            final fx = mx.id.startsWith('ext_') ? _resolveTeamExternalMetric(t, mx) : (mx.scope == 'total' ? tm.averagePoints : null);
+            final fy = my.id.startsWith('ext_') ? _resolveTeamExternalMetric(t, my) : (my.scope == 'total' ? tm.averagePoints : null);
+            final fz = mz.id.startsWith('ext_') ? _resolveTeamExternalMetric(t, mz) : (mz.scope == 'total' ? tm.averagePoints : null);
+            if (fx != null && fy != null && fz != null) {
+              teamAverages.add((team: t, x: fx, y: fy, z: fz, matchPts: const []));
+            }
           }
         }
       }
@@ -3187,31 +3075,9 @@ class _GraphsScreenState extends State<GraphsScreen> with LiveRefresh<GraphsScre
           .toList();
     }
 
-    // Non-scouted datasources (exp, epa, opr, all)
-    final teams = _selectedTeams.toList()..sort();
-    final rawHistory = _statsHistory?.match13History ?? [];
-
-    if ((_datasource == 'xP' || _datasource == 'exp') && (_dataView == 'matches' || (forcePerTeamMatches && rawHistory.isNotEmpty))) {
-      return teams.map((teamNumber) {
-        final pts = <Map<String, dynamic>>[];
-        for (final matchObj in rawHistory) {
-          final td = extractTeamxPData(matchObj, teamNumber);
-          if (td == null) continue;
-          final matchKey = (matchObj['key'] ?? matchObj['matchKey'] ?? matchObj['match_key'] ?? matchObj['match'] ?? '').toString();
-          final label = formatMatchKeyToLabel(matchKey);
-          pts.add({
-            'x': getTeamxPMetricValue(td, mx.id),
-            'y': getTeamxPMetricValue(td, my.id),
-            'z': getTeamxPMetricValue(td, mz.id),
-            'label': '$teamNumber',
-            'matchLabel': label,
-          });
-        }
-        return {'name': 'Team $teamNumber', 'points': pts};
-      }).where((s) => (s['points'] as List).isNotEmpty).toList();
-    }
-
-    if (_datasource == 'all' && (_dataView == 'matches' || forcePerTeamMatches)) {
+    // Non-scouted datasources (xP, epa, all): only points whose three axes all have real values.
+    final perMatch = _dataView == 'matches' || forcePerTeamMatches;
+    if (_datasource == 'all' && perMatch) {
       final entries = _getFilteredEntriesForTeams();
       if (entries.isNotEmpty) {
         final byTeam = <int, List<ScoutingEntryModel>>{};
@@ -3242,60 +3108,7 @@ class _GraphsScreenState extends State<GraphsScreen> with LiveRefresh<GraphsScre
         if (perTeam.isNotEmpty) return perTeam;
       }
     }
-
-    final filteredEntries = _datasource == 'all' ? _getFilteredEntriesForTeams() : <ScoutingEntryModel>[];
-    final teamRows = <({int team, double x, double y, double z})>[];
-    for (final teamNumber in teams) {
-      final tm = _teamMap[teamNumber];
-      final teamEntries = filteredEntries.where((e) => e.targetTeamNumber == teamNumber).toList();
-
-      double avgxPMetric(String metricId) {
-        double sum = 0.0;
-        int cnt = 0;
-        for (final matchObj in rawHistory) {
-          final td = extractTeamxPData(matchObj, teamNumber);
-          if (td == null) continue;
-          sum += getTeamxPMetricValue(td, metricId);
-          cnt++;
-        }
-        if (cnt > 0) return sum / cnt;
-        if (metricId == 'score_total') return tm?.xP ?? (tm?.match13xP ?? 0.0);
-        return 0.0;
-      }
-
-      double avgScoutedMetric(GraphMetric m) {
-        if (m.kind == 'count') return teamEntries.length.toDouble();
-        if (teamEntries.isEmpty) return m.scope == 'total' ? (tm?.averagePoints ?? 0.0) : 0.0;
-        double sum = 0.0;
-        int cnt = 0;
-        for (final e in teamEntries) {
-          final v = _metricValue(e, m);
-          if (v != null) {
-            sum += v;
-            cnt++;
-          }
-        }
-        return cnt > 0 ? sum / cnt : 0.0;
-      }
-
-      double valFor(GraphMetric m) {
-        if (_datasource == 'xP' || _datasource == 'exp') return avgxPMetric(m.id);
-        if (m.id.startsWith('ext_')) return _resolveTeamExternalMetric(teamNumber, m);
-        return avgScoutedMetric(m);
-      }
-
-      teamRows.add((team: teamNumber, x: valFor(mx), y: valFor(my), z: valFor(mz)));
-    }
-
-    teamRows.sort((a, b) => _compare3DTeams(a.team, a.z, b.team, b.z));
-    return teamRows
-        .map((item) => {
-              'name': 'Team ${item.team}',
-              'points': [
-                {'x': item.x, 'y': item.y, 'z': item.z, 'label': '${item.team}'}
-              ],
-            })
-        .toList();
+    return GraphSources.build3D(_sourceContext(mz), [mx, my, mz], perMatch);
   }
 
   Widget _build3DGraphCard(String graphType) {
@@ -3311,6 +3124,18 @@ class _GraphsScreenState extends State<GraphsScreen> with LiveRefresh<GraphsScre
         graphType == 'density';
     final series = _build3DSeriesPayload(mx, my, mz, forcePerTeamMatches: usePerTeam);
     final title = '3D ${graphType.toUpperCase()} (${mx.label} \u00D7 ${my.label} \u00D7 ${mz.label})';
+    if (series.isEmpty) {
+      return ObsidianGlassCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: ObsidianUITheme.getPrimaryTextColor(context))),
+            const SizedBox(height: 12),
+            _buildNotice('None of the selected teams have data for all three axes.'),
+          ],
+        ),
+      );
+    }
 
     return ObsidianGlassCard(
       child: Column(
