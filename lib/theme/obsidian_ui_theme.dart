@@ -37,6 +37,11 @@ class ObsidianUITheme {
     _customThemeEnabled = enabled;
   }
 
+  static void setFont(String preset, String customName) {
+    ObsidianTokens.fontPreset = preset;
+    ObsidianTokens.customFontName = customName;
+  }
+
   static bool _isDefaultPreset(ThemePresetModel t) => t.name == 'Default' || t.name.isEmpty;
 
   /// Values that older "Default" presets shipped with (old app and site defaults).
@@ -243,8 +248,8 @@ class ObsidianUITheme {
 
   static TextTheme _textTheme(ObsidianTokens t, Color ink, Color muted) {
     TextStyle serif(double size, FontWeight w) => TextStyle(
-          fontFamily: ObsidianTokens.fontSerif,
-          fontFamilyFallback: const ['Georgia', 'Times New Roman', 'serif'],
+          fontFamily: ObsidianTokens.activeSerifFont,
+          fontFamilyFallback: ObsidianTokens.activeSerifFallback,
           fontSize: size,
           fontWeight: w,
           color: ink,
@@ -252,8 +257,8 @@ class ObsidianUITheme {
           height: 1.15,
         );
     TextStyle sans(double size, FontWeight w, Color c, {double ls = 0, double? h}) => TextStyle(
-          fontFamily: ObsidianTokens.fontSans,
-          fontFamilyFallback: ObsidianTokens.fontFallback,
+          fontFamily: ObsidianTokens.activeSansFont,
+          fontFamilyFallback: ObsidianTokens.activeSansFallback,
           fontSize: size,
           fontWeight: w,
           color: c,
@@ -343,8 +348,8 @@ class ObsidianUITheme {
       primaryColor: accent,
       pageTransitionsTheme: _pageTransitionsTheme,
       extensions: [effective],
-      fontFamily: ObsidianTokens.fontSans,
-      fontFamilyFallback: ObsidianTokens.fontFallback,
+      fontFamily: ObsidianTokens.activeSansFont,
+      fontFamilyFallback: ObsidianTokens.activeSansFallback,
       colorScheme: (dark ? const ColorScheme.dark() : const ColorScheme.light()).copyWith(
         primary: accent,
         onPrimary: Colors.white,
@@ -521,13 +526,15 @@ class ObsidianUITheme {
       dataTableTheme: DataTableThemeData(
         headingRowColor: WidgetStateProperty.all(tokens.surface2),
         headingTextStyle: TextStyle(
-          fontFamily: ObsidianTokens.fontSans,
+          fontFamily: ObsidianTokens.activeSansFont,
+          fontFamilyFallback: ObsidianTokens.activeSansFallback,
           fontSize: 12.5,
           fontWeight: FontWeight.w500,
           color: muted,
         ),
         dataTextStyle: TextStyle(
-          fontFamily: ObsidianTokens.fontSans,
+          fontFamily: ObsidianTokens.activeSansFont,
+          fontFamilyFallback: ObsidianTokens.activeSansFallback,
           fontSize: 13.5,
           fontWeight: FontWeight.w400,
           color: ink,
@@ -540,13 +547,15 @@ class ObsidianUITheme {
         iconColor: muted,
         textColor: ink,
         titleTextStyle: TextStyle(
-          fontFamily: ObsidianTokens.fontSans,
+          fontFamily: ObsidianTokens.activeSansFont,
+          fontFamilyFallback: ObsidianTokens.activeSansFallback,
           fontSize: 14.5,
           fontWeight: FontWeight.w500,
           color: ink,
         ),
         subtitleTextStyle: TextStyle(
-          fontFamily: ObsidianTokens.fontSans,
+          fontFamily: ObsidianTokens.activeSansFont,
+          fontFamilyFallback: ObsidianTokens.activeSansFallback,
           fontSize: 13,
           color: muted,
         ),

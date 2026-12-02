@@ -93,8 +93,10 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
       case _UpdateStage.ready:
         message = context.tr(
           'app_update.available_message',
-          'Version ${update.version} is available. You have ${AppUpdateService.installedVersion}.',
-        );
+          'Version {version} is available. You have {current}.',
+        )
+            .replaceAll('{version}', update.version)
+            .replaceAll('{current}', AppUpdateService.installedVersion);
       case _UpdateStage.downloading:
         message = context.tr('app_update.downloading', 'Downloading update...');
       case _UpdateStage.installing:

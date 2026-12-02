@@ -19,6 +19,8 @@ class ObsidianscoutApp extends StatelessWidget {
         apiService.themeNotifier,
         apiService.useServerCustomThemeNotifier,
         apiService.customThemeNotifier,
+        apiService.fontPresetNotifier,
+        apiService.customFontNameNotifier,
         apiService.localeNotifier,
         apiService.uiModeNotifier,
         apiService.desktopTabsNotifier,

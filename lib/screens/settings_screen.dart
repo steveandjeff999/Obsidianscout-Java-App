@@ -86,15 +86,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// Only GitHub (non-store) release installs update themselves, so only they get the update card.
   bool _canSelfUpdate = false;
   bool _isCheckingForUpdate = false;
+  late final TextEditingController _customFontController;
 
   @override
   void initState() {
     super.initState();
+    _customFontController = TextEditingController(text: widget.apiService.customFontName);
     _loadCacheSummary();
     _loadSessions();
     _loadBiometricSettings();
     _loadServerApiLevel();
     _loadUpdateAvailability();
+  }
+
+  @override
+  void dispose() {
+    _customFontController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadUpdateAvailability() async {
@@ -114,7 +122,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       } else {
         messenger.showSnackBar(SnackBar(
           content: Text(context.tr('app_update.up_to_date',
-              'You have the latest version (${AppUpdateService.installedVersion}).')),
+                  'You have the latest version ({version}).')
+              .replaceAll('{version}', AppUpdateService.installedVersion)),
           behavior: SnackBarBehavior.floating,
         ));
       }
@@ -914,6 +923,174 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     );
                   },
                 ),
+                Divider(color: borderColor, height: 24),
+
+                // Font Family Selection
+                ValueListenableBuilder<String>(
+                  valueListenable: widget.apiService.fontPresetNotifier,
+                  builder: (context, currentFontPreset, _) {
+                    const presets = <String, String>{
+                      'default': 'Default (Site Type)',
+                      'ibm-plex-sans': 'IBM Plex Sans',
+                      'roboto': 'Roboto',
+                      'system': 'System Default',
+                      'newsreader': 'Newsreader (Serif)',
+                      'ibm-plex-mono': 'IBM Plex Mono',
+                      'custom': 'Custom Font...',
+                    };
+                    final safePreset = presets.containsKey(currentFontPreset)
+                        ? currentFontPreset
+                        : 'default';
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('App Font',
+                                      style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: primaryTextColor)),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Choose a built-in font or enter a custom font installed on your device.',
+                                    style: TextStyle(
+                                        fontSize: 12, color: secondaryTextColor),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            DropdownButton<String>(
+                              value: safePreset,
+                              dropdownColor:
+                                  ObsidianUITheme.getSurfaceColor(context),
+                              style: TextStyle(
+                                  color: primaryTextColor,
+                                  fontWeight: FontWeight.bold),
+                              underline: Container(
+                                  height: 2,
+                                  color:
+                                      ObsidianUITheme.getPrimaryAccent(context)),
+                              items: presets.entries
+                                  .map((e) => DropdownMenuItem<String>(
+                                        value: e.key,
+                                        child: Text(e.value),
+                                      ))
+                                  .toList(),
+                              onChanged: (val) async {
+                                if (val != null) {
+                                  await widget.apiService.setFontPreset(val);
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                        if (safePreset == 'custom') ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _customFontController,
+                                  style: TextStyle(
+                                      color: primaryTextColor, fontSize: 14),
+                                  decoration: InputDecoration(
+                                    labelText: 'Custom Font Family Name',
+                                    hintText: 'e.g. Curlz MT, Segoe UI, Arial',
+                                    labelStyle: TextStyle(
+                                        color: secondaryTextColor, fontSize: 13),
+                                    hintStyle: TextStyle(
+                                        color: tertiaryTextColor, fontSize: 13),
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 10),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(
+                                          ObsidianTokens.radiusSm),
+                                      borderSide:
+                                          BorderSide(color: borderColor),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(
+                                          ObsidianTokens.radiusSm),
+                                      borderSide:
+                                          BorderSide(color: borderColor),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(
+                                          ObsidianTokens.radiusSm),
+                                      borderSide: BorderSide(
+                                          color: ObsidianUITheme.getPrimaryAccent(
+                                              context)),
+                                    ),
+                                  ),
+                                  onChanged: (val) async {
+                                    await widget.apiService
+                                        .setCustomFontName(val);
+                                  },
+                                  onSubmitted: (val) async {
+                                    await widget.apiService
+                                        .setCustomFontName(val);
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor:
+                                      ObsidianUITheme.getPrimaryAccent(context),
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 11),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                          ObsidianTokens.radiusSm)),
+                                ),
+                                onPressed: () async {
+                                  await widget.apiService
+                                      .setCustomFontName(_customFontController.text);
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Custom font applied'),
+                                      behavior: SnackBarBehavior.floating,
+                                      duration: Duration(seconds: 2),
+                                    ),
+                                  );
+                                },
+                                child: const Text('Apply'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          ValueListenableBuilder<String>(
+                            valueListenable:
+                                widget.apiService.customFontNameNotifier,
+                            builder: (context, customName, _) {
+                              return Text(
+                                'Preview: The quick brown fox jumps over the lazy dog (1234)',
+                                style: TextStyle(
+                                  fontFamily: ObsidianTokens.activeSansFont,
+                                  fontFamilyFallback:
+                                      ObsidianTokens.activeSansFallback,
+                                  fontSize: 13,
+                                  color: secondaryTextColor,
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ],
+                    );
+                  },
+                ),
+
                 if (widget.apiService.isAdmin &&
                     widget.onNavigateThemeEditor != null) ...[
                   Divider(color: borderColor, height: 24),

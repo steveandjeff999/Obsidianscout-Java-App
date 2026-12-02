@@ -51,6 +51,70 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
   static const String fontSerif = 'Newsreader';
   static const String fontMono = 'IBM Plex Mono';
   static const List<String> fontFallback = ['Roboto', 'Noto Sans', 'Noto Sans Hebrew', 'Segoe UI'];
+  static const List<String> serifFallback = ['Georgia', 'Times New Roman', 'serif'];
+
+  static String fontPreset = 'default';
+  static String customFontName = '';
+
+  /// Active sans/body font family (`null` means OS system default).
+  static String? get activeSansFont {
+    switch (fontPreset) {
+      case 'ibm-plex-sans':
+        return fontSans;
+      case 'roboto':
+        return 'Roboto';
+      case 'system':
+        return null;
+      case 'newsreader':
+        return fontSerif;
+      case 'ibm-plex-mono':
+        return fontMono;
+      case 'custom':
+        final trimmed = customFontName.trim();
+        if (trimmed.isEmpty) return fontSans;
+        return stripFontStyleSuffix(trimmed) ?? trimmed;
+      case 'default':
+      default:
+        return fontSans;
+    }
+  }
+
+  /// Strips common trailing font style/weight words (e.g. "Curlz MT Regular" -> "Curlz MT")
+  /// so Windows/macOS display names still resolve to the underlying family name.
+  static String? stripFontStyleSuffix(String name) {
+    final stripped = name
+        .replaceFirst(
+          RegExp(
+            r'\s+(?:Regular|Normal|Book|Roman|Medium|Semi\s*Bold|Demi\s*Bold|Extra\s*Bold|Ultra\s*Bold|Bold|Black|Heavy|Extra\s*Light|Ultra\s*Light|Light|Thin|Italic|Oblique)+$',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .trim();
+    if (stripped.isEmpty || stripped.toLowerCase() == name.trim().toLowerCase()) {
+      return null;
+    }
+    return stripped;
+  }
+
+  /// Active sans/body fallback list, keeping the raw custom input as fallback if stripped.
+  static List<String> get activeSansFallback {
+    if (fontPreset == 'custom') {
+      final trimmed = customFontName.trim();
+      final stripped = trimmed.isNotEmpty ? stripFontStyleSuffix(trimmed) : null;
+      if (stripped != null) {
+        return [trimmed, ...fontFallback];
+      }
+    }
+    return fontFallback;
+  }
+
+  /// Active heading/serif font family (uses Newsreader on default, or follows chosen font).
+  static String? get activeSerifFont =>
+      fontPreset == 'default' ? fontSerif : activeSansFont;
+
+  static List<String> get activeSerifFallback =>
+      fontPreset == 'default' || fontPreset == 'newsreader' ? serifFallback : activeSansFallback;
 
   static const ObsidianTokens light = ObsidianTokens(
     ink: Color(0xFF1B1A17),
@@ -105,8 +169,8 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
   /// Serif style for page and section titles.
   static TextStyle serif({TextStyle? base, double? size, FontWeight weight = FontWeight.w500}) {
     return (base ?? const TextStyle()).copyWith(
-      fontFamily: fontSerif,
-      fontFamilyFallback: const ['Georgia', 'Times New Roman', 'serif'],
+      fontFamily: activeSerifFont,
+      fontFamilyFallback: activeSerifFallback,
       fontSize: size ?? base?.fontSize,
       fontWeight: weight,
       letterSpacing: -0.012 * (size ?? base?.fontSize ?? 16),

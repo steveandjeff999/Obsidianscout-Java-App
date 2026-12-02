@@ -47,6 +47,8 @@ class ApiService {
   static const String keyThemeMode = "obsidianscout_theme_mode";
   static const String keyUseServerCustomTheme =
       "obsidianscout_use_server_custom_theme";
+  static const String keyFontPreset = "obsidianscout_font_preset";
+  static const String keyCustomFontName = "obsidianscout_custom_font_name";
   static const String keyUiMode = "obsidianscout_ui_mode";
   static const String keyDesktopTabs = "obsidianscout_desktop_tabs_enabled";
   static const String keyKeepScreenOnWhileScouting =
@@ -134,6 +136,10 @@ class ApiService {
       ValueNotifier<bool>(true);
   final ValueNotifier<ThemePresetModel?> customThemeNotifier =
       ValueNotifier<ThemePresetModel?>(null);
+  final ValueNotifier<String> fontPresetNotifier =
+      ValueNotifier<String>('default');
+  final ValueNotifier<String> customFontNameNotifier =
+      ValueNotifier<String>('');
   final ValueNotifier<String> uiModeNotifier =
       ValueNotifier<String>('auto'); // 'auto', 'mobile', 'desktop'
   final ValueNotifier<bool> desktopTabsNotifier = ValueNotifier<bool>(true);
@@ -266,6 +272,8 @@ class ApiService {
   ThemeMode get themeMode => themeNotifier.value;
   bool get useServerCustomTheme => useServerCustomThemeNotifier.value;
   ThemePresetModel? get currentCustomTheme => customThemeNotifier.value;
+  String get fontPreset => fontPresetNotifier.value;
+  String get customFontName => customFontNameNotifier.value;
   String get uiMode => uiModeNotifier.value;
   bool get desktopTabsEnabled => desktopTabsNotifier.value;
   bool get keepScreenOnWhileScouting => keepScreenOnWhileScoutingNotifier.value;
@@ -287,6 +295,21 @@ class ApiService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(keyUseServerCustomTheme, enabled);
     _syncObsidianTheme();
+  }
+
+  Future<void> setFontPreset(String preset) async {
+    fontPresetNotifier.value = preset;
+    ObsidianUITheme.setFont(preset, customFontNameNotifier.value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(keyFontPreset, preset);
+  }
+
+  Future<void> setCustomFontName(String name) async {
+    final trimmed = name.trim();
+    customFontNameNotifier.value = trimmed;
+    ObsidianUITheme.setFont(fontPresetNotifier.value, trimmed);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(keyCustomFontName, trimmed);
   }
 
   void _syncObsidianTheme() {
@@ -417,6 +440,12 @@ class ApiService {
     final savedUseServerCustomTheme =
         prefs.getBool(keyUseServerCustomTheme) ?? true;
     useServerCustomThemeNotifier.value = savedUseServerCustomTheme;
+
+    final savedFontPreset = prefs.getString(keyFontPreset) ?? 'default';
+    final savedCustomFontName = prefs.getString(keyCustomFontName) ?? '';
+    fontPresetNotifier.value = savedFontPreset;
+    customFontNameNotifier.value = savedCustomFontName;
+    ObsidianUITheme.setFont(savedFontPreset, savedCustomFontName);
 
     final savedUiMode = prefs.getString(keyUiMode) ?? 'auto';
     uiModeNotifier.value = savedUiMode;

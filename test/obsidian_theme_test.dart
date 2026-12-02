@@ -5,7 +5,10 @@ import 'package:obsidianscout_app/theme/obsidian_tokens.dart';
 import 'package:obsidianscout_app/theme/obsidian_ui_theme.dart';
 
 void main() {
-  tearDown(() => ObsidianUITheme.setCustomTheme(null));
+  tearDown(() {
+    ObsidianUITheme.setCustomTheme(null);
+    ObsidianUITheme.setFont('default', '');
+  });
 
   test('site tokens drive light and dark themes', () {
     final light = ObsidianUITheme.lightTheme;
@@ -50,5 +53,35 @@ void main() {
     expect(ObsidianUITheme.darkTheme.colorScheme.primary, const Color(0xFFFF0000));
     expect(ObsidianUITheme.controlRadius(dark: true), 12.0);
     expect(ObsidianUITheme.containerRadius(dark: true), 12.0);
+  });
+
+  test('font presets and custom font override theme typography', () {
+    ObsidianUITheme.setFont('roboto', '');
+    var light = ObsidianUITheme.lightTheme;
+    expect(light.textTheme.bodyMedium!.fontFamily, 'Roboto');
+    expect(light.textTheme.headlineMedium!.fontFamily, 'Roboto');
+
+    ObsidianUITheme.setFont('system', '');
+    expect(ObsidianTokens.activeSansFont, isNull);
+    expect(ObsidianTokens.activeSerifFont, isNull);
+    light = ObsidianUITheme.lightTheme;
+    expect(light.textTheme.bodyMedium!.fontFamily, isNot(ObsidianTokens.fontSans));
+    expect(light.textTheme.headlineMedium!.fontFamily, isNot(ObsidianTokens.fontSerif));
+
+    ObsidianUITheme.setFont('custom', '  Inter  ');
+    light = ObsidianUITheme.lightTheme;
+    expect(light.textTheme.bodyMedium!.fontFamily, 'Inter');
+    expect(light.textTheme.headlineMedium!.fontFamily, 'Inter');
+
+    ObsidianUITheme.setFont('custom', 'Curlz MT Regular');
+    light = ObsidianUITheme.lightTheme;
+    expect(light.textTheme.bodyMedium!.fontFamily, 'Curlz MT');
+    expect(light.listTileTheme.titleTextStyle!.fontFamily, 'Curlz MT');
+    expect(light.textTheme.bodyMedium!.fontFamilyFallback, contains('Curlz MT Regular'));
+
+    ObsidianUITheme.setFont('default', '');
+    light = ObsidianUITheme.lightTheme;
+    expect(light.textTheme.bodyMedium!.fontFamily, ObsidianTokens.fontSans);
+    expect(light.textTheme.headlineMedium!.fontFamily, ObsidianTokens.fontSerif);
   });
 }
