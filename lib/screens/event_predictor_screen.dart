@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/obsidian_page_header.dart';
+import '../theme/alliance_labels.dart';
 import '../theme/obsidian_tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../models/predictor_models.dart';
@@ -777,153 +778,162 @@ class _EventPredictorScreenState extends State<EventPredictorScreen> with LiveRe
               ],
 
               // Alliances Teams and Score Cards Row
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Red Alliance Box
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.all(10.0),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444).withValues(alpha: isRedWinner ? 0.14 : 0.06),
-                        borderRadius: BorderRadius.circular(ObsidianTokens.radiusPill),
-                        border: Border.all(
-                          color: const Color(0xFFEF4444).withValues(alpha: isRedWinner ? 0.5 : 0.2),
-                          width: isRedWinner ? 1.5 : 1.0,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+              Builder(
+                builder: (context) {
+                  final tokens = ObsidianTokens.of(context);
+                  final showPatterns = ObsidianTokens.showColorblindPatterns;
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Red Alliance Box
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(10.0),
+                          decoration: BoxDecoration(
+                            color: tokens.allianceRed.withValues(alpha: isRedWinner ? 0.14 : 0.06),
+                            borderRadius: BorderRadius.circular(ObsidianTokens.radiusPill),
+                            border: Border.all(
+                              color: tokens.allianceRed.withValues(alpha: isRedWinner ? 0.6 : 0.25),
+                              width: isRedWinner ? 1.5 : 1.0,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
-                                width: 8.0,
-                                height: 8.0,
-                                decoration: const BoxDecoration(color: ObsidianUITheme.errorRed, shape: BoxShape.circle),
+                              Row(
+                                children: [
+                                  if (showPatterns)
+                                    Icon(Icons.square_rounded, size: 10.0, color: tokens.allianceRed)
+                                  else
+                                    Container(
+                                      width: 8.0,
+                                      height: 8.0,
+                                      decoration: BoxDecoration(color: tokens.allianceRed, shape: BoxShape.circle),
+                                    ),
+                                  const SizedBox(width: 6.0),
+                                  Text(
+                                    allianceLabel(context, red: true, short: true),
+                                    style: TextStyle(fontWeight: FontWeight.bold, color: tokens.allianceRed, fontSize: 13.0),
+                                  ),
+                                  if (isRedWinner) ...[
+                                    const SizedBox(width: 4.0),
+                                    Icon(Icons.star_rounded, color: tokens.warning, size: 14.0),
+                                  ],
+                                  const Spacer(),
+                                  Text(
+                                    '${redPoints.toStringAsFixed(1)} $unit',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      color: tokens.allianceRed,
+                                      fontSize: 14.0,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 6.0),
-                              const Text(
-                                'Red',
-                                style: TextStyle(fontWeight: FontWeight.bold, color: ObsidianUITheme.errorRed, fontSize: 13.0),
-                              ),
-                              if (isRedWinner) ...[
-                                const SizedBox(width: 4.0),
-                                const Icon(Icons.star_rounded, color: ObsidianUITheme.warningOrange, size: 14.0),
-                              ],
-                              const Spacer(),
-                              Text(
-                                '${redPoints.toStringAsFixed(1)} $unit',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  color: ObsidianUITheme.errorRed,
-                                  fontSize: 14.0,
-                                ),
+                              const SizedBox(height: 8.0),
+                              Wrap(
+                                spacing: 4.0,
+                                runSpacing: 4.0,
+                                children: red.teams.map((t) {
+                                  final teamPts = _getTeamPoints(t, effectiveEpa, effectiveOpr, effectivexP);
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 3.0),
+                                    decoration: BoxDecoration(
+                                      color: tokens.allianceRed.withValues(alpha: 0.18),
+                                      borderRadius: BorderRadius.circular(5.0),
+                                    ),
+                                    child: Text(
+                                      teamPts != null
+                                          ? '#${t.teamNumber} (${teamPts.toStringAsFixed(1)})'
+                                          : '#${t.teamNumber}',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: tokens.allianceRed,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8.0),
-                          Wrap(
-                            spacing: 4.0,
-                            runSpacing: 4.0,
-                            children: red.teams.map((t) {
-                              final teamPts = _getTeamPoints(t, effectiveEpa, effectiveOpr, effectivexP);
-                              return Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 3.0),
-                                decoration: BoxDecoration(
-                                  color: ObsidianUITheme.errorRed.withValues(alpha: 0.18),
-                                  borderRadius: BorderRadius.circular(5.0),
-                                ),
-                                child: Text(
-                                  teamPts != null
-                                      ? '#${t.teamNumber} (${teamPts.toStringAsFixed(1)})'
-                                      : '#${t.teamNumber}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: ObsidianUITheme.errorRed,
-                                    fontSize: 11.5,
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10.0),
-                  // Blue Alliance Box
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.all(10.0),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF3B82F6).withValues(alpha: isBlueWinner ? 0.14 : 0.06),
-                        borderRadius: BorderRadius.circular(10.0),
-                        border: Border.all(
-                          color: const Color(0xFF3B82F6).withValues(alpha: isBlueWinner ? 0.5 : 0.2),
-                          width: isBlueWinner ? 1.5 : 1.0,
                         ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+                      const SizedBox(width: 10.0),
+                      // Blue Alliance Box
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(10.0),
+                          decoration: BoxDecoration(
+                            color: tokens.allianceBlue.withValues(alpha: isBlueWinner ? 0.14 : 0.06),
+                            borderRadius: BorderRadius.circular(10.0),
+                            border: Border.all(
+                              color: tokens.allianceBlue.withValues(alpha: isBlueWinner ? 0.6 : 0.25),
+                              width: isBlueWinner ? 1.5 : 1.0,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
-                                width: 8.0,
-                                height: 8.0,
-                                decoration: const BoxDecoration(color: ObsidianUITheme.defaultPrimaryAccent, shape: BoxShape.circle),
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 8.0,
+                                    height: 8.0,
+                                    decoration: BoxDecoration(color: tokens.allianceBlue, shape: BoxShape.circle),
+                                  ),
+                                  const SizedBox(width: 6.0),
+                                  Text(
+                                    allianceLabel(context, red: false, short: true),
+                                    style: TextStyle(fontWeight: FontWeight.bold, color: tokens.allianceBlue, fontSize: 13.0),
+                                  ),
+                                  if (isBlueWinner) ...[
+                                    const SizedBox(width: 4.0),
+                                    Icon(Icons.star_rounded, color: tokens.warning, size: 14.0),
+                                  ],
+                                  const Spacer(),
+                                  Text(
+                                    '${bluePoints.toStringAsFixed(1)} $unit',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      color: tokens.allianceBlue,
+                                      fontSize: 14.0,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 6.0),
-                              const Text(
-                                'Blue',
-                                style: TextStyle(fontWeight: FontWeight.bold, color: ObsidianUITheme.defaultPrimaryAccent, fontSize: 13.0),
-                              ),
-                              if (isBlueWinner) ...[
-                                const SizedBox(width: 4.0),
-                                const Icon(Icons.star_rounded, color: ObsidianUITheme.warningOrange, size: 14.0),
-                              ],
-                              const Spacer(),
-                              Text(
-                                '${bluePoints.toStringAsFixed(1)} $unit',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  color: ObsidianUITheme.defaultPrimaryAccent,
-                                  fontSize: 14.0,
-                                ),
+                              const SizedBox(height: 8.0),
+                              Wrap(
+                                spacing: 4.0,
+                                runSpacing: 4.0,
+                                children: blue.teams.map((t) {
+                                  final teamPts = _getTeamPoints(t, effectiveEpa, effectiveOpr, effectivexP);
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 3.0),
+                                    decoration: BoxDecoration(
+                                      color: tokens.allianceBlue.withValues(alpha: 0.18),
+                                      borderRadius: BorderRadius.circular(5.0),
+                                    ),
+                                    child: Text(
+                                      teamPts != null
+                                          ? '#${t.teamNumber} (${teamPts.toStringAsFixed(1)})'
+                                          : '#${t.teamNumber}',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: tokens.allianceBlue,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8.0),
-                          Wrap(
-                            spacing: 4.0,
-                            runSpacing: 4.0,
-                            children: blue.teams.map((t) {
-                              final teamPts = _getTeamPoints(t, effectiveEpa, effectiveOpr, effectivexP);
-                              return Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 3.0),
-                                decoration: BoxDecoration(
-                                  color: ObsidianUITheme.defaultPrimaryAccent.withValues(alpha: 0.18),
-                                  borderRadius: BorderRadius.circular(5.0),
-                                ),
-                                child: Text(
-                                  teamPts != null
-                                      ? '#${t.teamNumber} (${teamPts.toStringAsFixed(1)})'
-                                      : '#${t.teamNumber}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: ObsidianUITheme.defaultPrimaryAccent,
-                                    fontSize: 11.5,
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                ],
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 10.0),
 

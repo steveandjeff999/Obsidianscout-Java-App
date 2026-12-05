@@ -42,6 +42,16 @@ class ObsidianUITheme {
     ObsidianTokens.customFontName = customName;
   }
 
+  static void setAccessibility({
+    required String colorVisionProfile,
+    required bool safeAllianceColors,
+    required bool showPatterns,
+  }) {
+    ObsidianTokens.colorVisionProfile = colorVisionProfile;
+    ObsidianTokens.safeAllianceColors = safeAllianceColors;
+    ObsidianTokens.showColorblindPatterns = showPatterns;
+  }
+
   static bool _isDefaultPreset(ThemePresetModel t) => t.name == 'Default' || t.name.isEmpty;
 
   /// Values that older "Default" presets shipped with (old app and site defaults).
@@ -286,52 +296,58 @@ class ObsidianUITheme {
 
   static ThemeData _buildTheme(Brightness brightness) {
     final dark = brightness == Brightness.dark;
-    final tokens = dark ? ObsidianTokens.dark : ObsidianTokens.light;
+    final base = dark ? ObsidianTokens.dark : ObsidianTokens.light;
     final custom = activeCustomTheme;
 
     Color pick(String? hex, Color fallback) => (custom != null ? parseHex(hex) : null) ?? fallback;
 
-    final accent = pick(dark ? custom?.darkAccent : custom?.lightAccent, tokens.accent);
-    final accent2 = pick(dark ? custom?.darkAccent2 : custom?.lightAccent2, tokens.accent2);
-    final accent3 = pick(dark ? custom?.darkAccent3 : custom?.lightAccent3, tokens.accent3);
-    final bgSolid = pick(dark ? custom?.darkBg : custom?.lightBg, tokens.bg);
-    final ink = pick(dark ? custom?.darkInk : custom?.lightInk, tokens.ink);
-    final muted = pick(dark ? custom?.darkMuted : custom?.lightMuted, tokens.muted);
+    final rawAccent = pick(dark ? custom?.darkAccent : custom?.lightAccent, base.accent);
+    final rawBg = pick(dark ? custom?.darkBg : custom?.lightBg, base.bg);
 
-    final surfaceColor = () {
+    final rawSurface = () {
       if (custom != null) {
         final hex = dark ? custom.darkCard : custom.lightCard;
         final parsed = parseHex(hex);
         if (parsed != null) return parsed;
-        if (dark) return deriveDarkCardSurface(bgSolid, accent: accent);
+        if (dark) return deriveDarkCardSurface(rawBg, accent: rawAccent);
       }
-      return tokens.surface;
+      return base.surface;
     }();
 
-    final borderColor = custom != null && dark
-        ? Color.alphaBlend(Colors.white.withValues(alpha: 0.085), surfaceColor)
-        : tokens.border;
-    final borderSubtle = custom != null && dark
-        ? Color.alphaBlend(Colors.white.withValues(alpha: 0.05), surfaceColor)
-        : tokens.borderSubtle;
+    // Custom-theme colors first, then the color-vision / high-contrast
+    // overrides on top, so every ThemeData field below reflects both.
+    final tokens = base.copyWith(
+      ink: pick(dark ? custom?.darkInk : custom?.lightInk, base.ink),
+      muted: pick(dark ? custom?.darkMuted : custom?.lightMuted, base.muted),
+      bg: rawBg,
+      surface: rawSurface,
+      accent: rawAccent,
+      accent2: pick(dark ? custom?.darkAccent2 : custom?.lightAccent2, base.accent2),
+      accent3: pick(dark ? custom?.darkAccent3 : custom?.lightAccent3, base.accent3),
+      border: custom != null && dark
+          ? Color.alphaBlend(Colors.white.withValues(alpha: 0.085), rawSurface)
+          : base.border,
+      borderSubtle: custom != null && dark
+          ? Color.alphaBlend(Colors.white.withValues(alpha: 0.05), rawSurface)
+          : base.borderSubtle,
+    ).withAccessibility(
+      profile: ObsidianTokens.colorVisionProfile,
+      safeAlliances: ObsidianTokens.safeAllianceColors,
+      dark: dark,
+    );
+    final effective = tokens;
+    final accent = tokens.accent;
+    final bgSolid = tokens.bg;
+    final ink = tokens.ink;
+    final muted = tokens.muted;
+    final surfaceColor = tokens.surface;
+    final borderColor = tokens.border;
 
     final radius = controlRadius(dark: dark);
     final smallR = smallRadius(dark: dark);
     final cardR = containerRadius(dark: dark);
     final pillR = pillRadius(dark: dark);
     final textTheme = _textTheme(tokens, ink, muted);
-
-    final effective = tokens.copyWith(
-      ink: ink,
-      muted: muted,
-      bg: bgSolid,
-      surface: surfaceColor,
-      accent: accent,
-      accent2: accent2,
-      accent3: accent3,
-      border: borderColor,
-      borderSubtle: borderSubtle,
-    );
 
     RoundedRectangleBorder shape(double r, {BorderSide side = BorderSide.none}) =>
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(r), side: side);
@@ -351,21 +367,21 @@ class ObsidianUITheme {
       fontFamily: ObsidianTokens.activeSansFont,
       fontFamilyFallback: ObsidianTokens.activeSansFallback,
       colorScheme: (dark ? const ColorScheme.dark() : const ColorScheme.light()).copyWith(
-        primary: accent,
+        primary: effective.accent,
         onPrimary: Colors.white,
-        secondary: accent2,
-        tertiary: accent3,
-        surface: surfaceColor,
-        onSurface: ink,
-        onSurfaceVariant: muted,
-        surfaceContainerLowest: bgSolid,
-        surfaceContainerLow: tokens.surface2,
-        surfaceContainer: tokens.surface2,
-        surfaceContainerHigh: tokens.surface3,
-        surfaceContainerHighest: tokens.surface3,
-        outline: borderColor,
-        outlineVariant: borderSubtle,
-        error: tokens.danger,
+        secondary: effective.accent2,
+        tertiary: effective.accent3,
+        surface: effective.surface,
+        onSurface: effective.ink,
+        onSurfaceVariant: effective.muted,
+        surfaceContainerLowest: effective.bg,
+        surfaceContainerLow: effective.surface2,
+        surfaceContainer: effective.surface2,
+        surfaceContainerHigh: effective.surface3,
+        surfaceContainerHighest: effective.surface3,
+        outline: effective.border,
+        outlineVariant: effective.borderSubtle,
+        error: effective.danger,
         onError: Colors.white,
       ),
       textTheme: textTheme,
@@ -604,11 +620,23 @@ class ObsidianUITheme {
     return Theme.of(context).brightness == Brightness.dark;
   }
 
-  static ObsidianTokens _tokens(BuildContext context) =>
-      isDark(context) ? ObsidianTokens.dark : ObsidianTokens.light;
+  /// Base light/dark tokens with the user's color-vision profile applied.
+  static ObsidianTokens _tokens(BuildContext context) {
+    final dark = isDark(context);
+    return (dark ? ObsidianTokens.dark : ObsidianTokens.light).withAccessibility(
+      profile: ObsidianTokens.colorVisionProfile,
+      safeAlliances: ObsidianTokens.safeAllianceColors,
+      dark: dark,
+    );
+  }
+
+  static bool get _highContrast => ObsidianTokens.colorVisionProfile == 'high_contrast';
+
+  /// The team custom theme, unless High Contrast overrides it.
+  static ThemePresetModel? get _customForColors => _highContrast ? null : activeCustomTheme;
 
   static Color getPrimaryAccent(BuildContext context) {
-    final custom = activeCustomTheme;
+    final custom = _customForColors;
     if (custom != null) {
       final parsed = parseHex(isDark(context) ? custom.darkAccent : custom.lightAccent);
       if (parsed != null) return parsed;
@@ -617,7 +645,7 @@ class ObsidianUITheme {
   }
 
   static Color getSecondaryAccent(BuildContext context) {
-    final custom = activeCustomTheme;
+    final custom = _customForColors;
     if (custom != null) {
       final parsed = parseHex(isDark(context) ? custom.darkAccent2 : custom.lightAccent2);
       if (parsed != null) return parsed;
@@ -626,7 +654,7 @@ class ObsidianUITheme {
   }
 
   static Color getTertiaryAccent(BuildContext context) {
-    final custom = activeCustomTheme;
+    final custom = _customForColors;
     if (custom != null) {
       final parsed = parseHex(isDark(context) ? custom.darkAccent3 : custom.lightAccent3);
       if (parsed != null) return parsed;
@@ -644,7 +672,7 @@ class ObsidianUITheme {
   static Color getGlassBorderColor(BuildContext context) => getBorderColor(context);
 
   static Color getPrimaryTextColor(BuildContext context) {
-    final custom = activeCustomTheme;
+    final custom = _customForColors;
     if (custom != null) {
       final parsed = parseHex(isDark(context) ? custom.darkInk : custom.lightInk);
       if (parsed != null) return parsed;
@@ -653,7 +681,7 @@ class ObsidianUITheme {
   }
 
   static Color getSecondaryTextColor(BuildContext context) {
-    final custom = activeCustomTheme;
+    final custom = _customForColors;
     if (custom != null) {
       final parsed = parseHex(isDark(context) ? custom.darkMuted : custom.lightMuted);
       if (parsed != null) return parsed;
@@ -668,7 +696,7 @@ class ObsidianUITheme {
       getSecondaryTextColor(context).withValues(alpha: 0.55);
 
   static Color getBorderColor(BuildContext context) {
-    if (isDark(context) && isCustomThemeActiveAndNonDefault) {
+    if (isDark(context) && !_highContrast && isCustomThemeActiveAndNonDefault) {
       return Color.alphaBlend(Colors.white.withValues(alpha: 0.085), getSurfaceColor(context));
     }
     return _tokens(context).border;
@@ -681,7 +709,7 @@ class ObsidianUITheme {
 
   static Color getSurfaceColor(BuildContext context) {
     final dark = isDark(context);
-    final custom = activeCustomTheme;
+    final custom = _customForColors;
     if (custom != null) {
       final parsed = parseHex(dark ? custom.darkCard : custom.lightCard);
       if (parsed != null) return parsed;
@@ -704,7 +732,7 @@ class ObsidianUITheme {
   }
 
   static Color getBackgroundColor(BuildContext context) {
-    final custom = activeCustomTheme;
+    final custom = _customForColors;
     if (custom != null) {
       final parsed = parseHex(isDark(context) ? custom.darkBg : custom.lightBg);
       if (parsed != null) return parsed;
@@ -713,7 +741,7 @@ class ObsidianUITheme {
   }
 
   static Decoration getBackgroundDecoration(BuildContext context) {
-    final custom = activeCustomTheme;
+    final custom = _customForColors;
     if (custom != null) {
       final bgStr = isDark(context) ? custom.darkBg : custom.lightBg;
       final grad = parseGradient(bgStr);

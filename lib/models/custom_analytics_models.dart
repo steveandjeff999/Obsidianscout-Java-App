@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../theme/obsidian_tokens.dart';
 
 class CustomAnalyticsReportRecord {
   final String id;
@@ -656,10 +657,45 @@ class CustomAnalyticsPalettes {
       Color(0xFF1D4ED8),
       Color(0xFFB91C1C),
     ],
+    'okabe_ito': [
+      Color(0xFFE69F00),
+      Color(0xFF56B4E9),
+      Color(0xFF009E73),
+      Color(0xFFF0E442),
+      Color(0xFF0072B2),
+      Color(0xFFD55E00),
+      Color(0xFFCC79A7),
+      Color(0xFF6E6B64),
+    ],
+    'cividis': [
+      Color(0xFF002051),
+      Color(0xFF1F3B6D),
+      Color(0xFF4B546C),
+      Color(0xFF707173),
+      Color(0xFF979077),
+      Color(0xFFBFB06A),
+      Color(0xFFE6D14D),
+      Color(0xFFFDEA45),
+    ],
   };
 
   static List<Color> getPalette(String? name) {
-    return palettes[name?.toLowerCase()] ?? palettes['obsidian']!;
+    final key = name?.toLowerCase();
+    final hasColorblindProfile = ObsidianTokens.colorVisionProfile != 'off';
+    if (key == 'alliance' && (hasColorblindProfile || ObsidianTokens.safeAllianceColors)) {
+      return const [
+        Color(0xFF0072B2),
+        Color(0xFFD55E00),
+        Color(0xFF56B4E9),
+        Color(0xFFE69F00),
+        Color(0xFF005587),
+        Color(0xFFA34300),
+      ];
+    }
+    if (hasColorblindProfile && key != 'okabe_ito' && key != 'cividis' && key != 'alliance') {
+      return palettes['okabe_ito']!;
+    }
+    return palettes[key] ?? palettes['obsidian']!;
   }
 }
 

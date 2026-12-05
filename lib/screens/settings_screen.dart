@@ -1,3 +1,4 @@
+import '../widgets/event_readiness_card.dart';
 import 'package:flutter/material.dart';
 import '../widgets/obsidian_page_header.dart';
 import '../theme/obsidian_tokens.dart';
@@ -832,11 +833,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Theme Appearance',
-                              style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: primaryTextColor)),
+                          Row(
+                            children: [
+                              Text(context.tr('settings.theme_appearance', 'Theme Appearance'),
+                                  style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: primaryTextColor)),
+                              _helpTip(
+                                context.tr('settings.theme_appearance_tip', 'Switch between dark mode, light mode, or follow your device system setting.'),
+                                secondaryTextColor,
+                              ),
+                            ],
+                          ),
                           const SizedBox(height: 2),
                           Text(
                               'Choose dark, light, or follow device system theme.',
@@ -894,11 +903,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Apply Website Custom Theme',
-                                  style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: primaryTextColor)),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(context.tr('settings.use_custom_theme', 'Apply Website Custom Theme'),
+                                        style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: primaryTextColor)),
+                                  ),
+                                  _helpTip(
+                                    context.tr('settings.use_custom_theme_tip', 'Syncs custom colors, gradients, and button shapes configured by your team on the website.'),
+                                    secondaryTextColor,
+                                  ),
+                                ],
+                              ),
                               const SizedBox(height: 2),
                               Text(
                                 'Synchronize visual branding, accent colors, gradients, and button shapes configured on the team website.',
@@ -951,11 +970,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('App Font',
-                                      style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: primaryTextColor)),
+                                  Row(
+                                    children: [
+                                      Text(context.tr('settings.app_font', 'App Font'),
+                                          style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
+                                              color: primaryTextColor)),
+                                      _helpTip(
+                                        context.tr('settings.app_font_tip', 'Choose a built-in typeface or enter any font family installed on this device.'),
+                                        secondaryTextColor,
+                                      ),
+                                    ],
+                                  ),
                                   const SizedBox(height: 2),
                                   Text(
                                     'Choose a built-in font or enter a custom font installed on your device.',
@@ -1120,6 +1147,227 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 16),
 
+          // Accessibility & Color Vision Card
+          ObsidianGlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.accessibility_new_rounded,
+                        color: ObsidianUITheme.getPrimaryAccent(context),
+                        size: 20),
+                    const SizedBox(width: 8),
+                    Text(
+                      context.tr('settings.cb_title', 'Color Vision & Accessibility'),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: primaryTextColor,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ValueListenableBuilder<String>(
+                  valueListenable: widget.apiService.colorVisionProfileNotifier,
+                  builder: (context, currentProfile, _) {
+                    final profiles = <String, String>{
+                      'off': context.tr('settings.cb_profile_off', 'Standard (Off)'),
+                      'protanopia': context.tr('settings.cb_profile_protanopia', 'Protanopia (Red-Weak)'),
+                      'deuteranopia': context.tr('settings.cb_profile_deuteranopia', 'Deuteranopia (Green-Weak)'),
+                      'tritanopia': context.tr('settings.cb_profile_tritanopia', 'Tritanopia (Blue-Yellow)'),
+                      'high_contrast': context.tr('settings.cb_profile_high_contrast', 'High Contrast'),
+                    };
+                    final safeValue = profiles.containsKey(currentProfile)
+                        ? currentProfile
+                        : 'off';
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      context.tr('settings.cb_profile', 'Color Vision Profile'),
+                                      style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: primaryTextColor),
+                                    ),
+                                  ),
+                                  _helpTip(
+                                    context.tr('settings.cb_profile_tip', 'Adapts status colors (success/warning/danger) and chart palettes for this device.'),
+                                    secondaryTextColor,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                context.tr('settings.cb_profile_desc', 'Adapts status colors (success/warning/danger) and chart palettes for this device.'),
+                                style: TextStyle(
+                                    fontSize: 12, color: secondaryTextColor),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        DropdownButton<String>(
+                          value: safeValue,
+                          dropdownColor:
+                              ObsidianUITheme.getSurfaceColor(context),
+                          style: TextStyle(
+                              color: primaryTextColor,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold),
+                          underline: Container(
+                            height: 1,
+                            color: ObsidianUITheme.getPrimaryAccent(context),
+                          ),
+                          items: profiles.entries
+                              .map((e) => DropdownMenuItem<String>(
+                                    value: e.key,
+                                    child: Text(e.value),
+                                  ))
+                              .toList(),
+                          onChanged: (val) async {
+                            if (val == null) return;
+                            await widget.apiService.setColorVisionProfile(val);
+                          },
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                Divider(color: borderColor, height: 24),
+                ValueListenableBuilder<bool>(
+                  valueListenable:
+                      widget.apiService.safeAllianceColorsNotifier,
+                  builder: (context, safeAlliances, _) {
+                    return SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              context.tr('settings.cb_safe_alliances', 'Colorblind-Safe Alliance Colors'),
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: primaryTextColor),
+                            ),
+                          ),
+                          _helpTip(
+                            context.tr('settings.cb_safe_alliances_tip', 'Uses high-contrast Orange & Blue instead of Red & Blue for alliance badges and predictions.'),
+                            secondaryTextColor,
+                          ),
+                        ],
+                      ),
+                      subtitle: Text(
+                        context.tr('settings.cb_safe_alliances_desc', 'Uses high-contrast Orange & Blue instead of Red & Blue for alliance badges.'),
+                        style: TextStyle(
+                            fontSize: 12, color: secondaryTextColor),
+                      ),
+                      value: safeAlliances,
+                      activeThumbColor:
+                          ObsidianUITheme.getPrimaryAccent(context),
+                      onChanged: (val) =>
+                          widget.apiService.setSafeAllianceColors(val),
+                    );
+                  },
+                ),
+                Divider(color: borderColor, height: 24),
+                ValueListenableBuilder<bool>(
+                  valueListenable:
+                      widget.apiService.showColorblindPatternsNotifier,
+                  builder: (context, showPatterns, _) {
+                    return SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              context.tr('settings.cb_patterns', 'Always Show Symbols & Patterns'),
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: primaryTextColor),
+                            ),
+                          ),
+                          _helpTip(
+                            context.tr('settings.cb_patterns_tip', 'Adds R/B labels, status icons, and distinct line/marker styles so meaning never relies on color alone.'),
+                            secondaryTextColor,
+                          ),
+                        ],
+                      ),
+                      subtitle: Text(
+                        context.tr('settings.cb_patterns_desc', 'Adds R/B labels, status icons, and distinct line/marker styles to charts.'),
+                        style: TextStyle(
+                            fontSize: 12, color: secondaryTextColor),
+                      ),
+                      value: showPatterns,
+                      activeThumbColor:
+                          ObsidianUITheme.getPrimaryAccent(context),
+                      onChanged: (val) =>
+                          widget.apiService.setShowColorblindPatterns(val),
+                    );
+                  },
+                ),
+                const SizedBox(height: 8),
+                Builder(
+                  builder: (context) {
+                    final tokens = ObsidianTokens.of(context);
+                    final showPatterns = ObsidianTokens.showColorblindPatterns;
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _a11yPreviewChip(
+                          label: showPatterns
+                              ? '${context.tr('a11y.red_cue', 'R')} · ${context.tr('settings.cb_preview_red', 'Red')}'
+                              : context.tr('settings.cb_preview_red', 'Red'),
+                          color: tokens.allianceRed,
+                          surface: tokens.allianceRedSurface,
+                          icon: showPatterns ? Icons.square_rounded : null,
+                        ),
+                        _a11yPreviewChip(
+                          label: showPatterns
+                              ? '${context.tr('a11y.blue_cue', 'B')} · ${context.tr('settings.cb_preview_blue', 'Blue')}'
+                              : context.tr('settings.cb_preview_blue', 'Blue'),
+                          color: tokens.allianceBlue,
+                          surface: tokens.allianceBlueSurface,
+                          icon: showPatterns ? Icons.circle : null,
+                        ),
+                        _a11yPreviewChip(
+                          label: context.tr('settings.cb_preview_ok', 'OK'),
+                          color: tokens.success,
+                          surface: tokens.success.withValues(alpha: 0.14),
+                          icon: showPatterns ? Icons.check_circle_outline : null,
+                        ),
+                        _a11yPreviewChip(
+                          label: context.tr('settings.cb_preview_warn', 'Warn'),
+                          color: tokens.warning,
+                          surface: tokens.warning.withValues(alpha: 0.14),
+                          icon: showPatterns ? Icons.warning_amber_rounded : null,
+                        ),
+                        _a11yPreviewChip(
+                          label: context.tr('settings.cb_preview_alert', 'Alert'),
+                          color: tokens.danger,
+                          surface: tokens.danger.withValues(alpha: 0.14),
+                          icon: showPatterns ? Icons.error_outline : null,
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
           // Language Selector Card
           ObsidianGlassCard(
             child: Column(
@@ -1136,6 +1384,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                           color: primaryTextColor),
+                    ),
+                    _helpTip(
+                      context.tr('settings.language_tip', 'Changes the display language for menus, forms, and labels across the app.'),
+                      secondaryTextColor,
                     ),
                   ],
                 ),
@@ -1332,13 +1584,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            context.tr('settings.keep_screen_on',
-                                'Keep Screen On While Scouting'),
-                            style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: primaryTextColor),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  context.tr('settings.keep_screen_on',
+                                      'Keep Screen On While Scouting'),
+                                  style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: primaryTextColor),
+                                ),
+                              ),
+                              _helpTip(
+                                context.tr('settings.keep_screen_on_tip', 'Prevents the screen from dimming or locking while a scouting form is open.'),
+                                secondaryTextColor,
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -1378,13 +1640,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            context.tr('settings.review_before_submit',
-                                'Review Before Submitting'),
-                            style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: primaryTextColor),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  context.tr('settings.review_before_submit',
+                                      'Review Before Submitting'),
+                                  style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: primaryTextColor),
+                                ),
+                              ),
+                              _helpTip(
+                                context.tr('settings.review_before_submit_tip', 'Shows a confirmation summary before finalizing and uploading a scouting entry.'),
+                                secondaryTextColor,
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -1452,13 +1724,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                context.tr('settings.non_scouting_tools_toggle',
-                                    'Show non-scouting tools'),
-                                style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: primaryTextColor),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      context.tr('settings.non_scouting_tools_toggle',
+                                          'Show non-scouting tools'),
+                                      style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: primaryTextColor),
+                                    ),
+                                  ),
+                                  _helpTip(
+                                    context.tr('settings.non_scouting_tools_tip', 'Shows drive-team utilities like Match Checklist and Battery Tracker in the menu.'),
+                                    secondaryTextColor,
+                                  ),
+                                ],
                               ),
                               const SizedBox(height: 2),
                               Text(
@@ -1741,11 +2023,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Slow Connection Mode',
-                                  style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: primaryTextColor)),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(context.tr('settings.slow_connection_mode', 'Slow Connection Mode'),
+                                        style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: primaryTextColor)),
+                                  ),
+                                  _helpTip(
+                                    context.tr('settings.slow_connection_mode_tip', 'Prioritizes uploads, defers bulk downloads, and computes analytics locally when signal is weak.'),
+                                    secondaryTextColor,
+                                  ),
+                                ],
+                              ),
                               const SizedBox(height: 2),
                               Text(
                                 'Uploads first, bulk data later, analytics computed on this device. '
@@ -1790,6 +2082,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 16),
+
+          // Pre-event checklist (admins; the card hides itself when the server doesn't answer)
+          if (widget.apiService.hasPageAccess('admin-settings'))
+            EventReadinessCard(apiService: widget.apiService),
 
           // Form Configuration Editor Card (Admin / Config Editor page access)
           if (widget.apiService.hasPageAccess('admin-settings') ||
@@ -3005,6 +3301,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _helpTip(String message, Color color) {
+    return Tooltip(
+      message: message,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 6),
+        child: Icon(Icons.info_outline_rounded, size: 16, color: color),
+      ),
+    );
+  }
+
+  Widget _a11yPreviewChip({
+    required String label,
+    required Color color,
+    required Color surface,
+    IconData? icon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(ObsidianTokens.radiusPill),
+        border: Border.all(color: color.withValues(alpha: 0.7)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/obsidian_page_header.dart';
+import '../theme/alliance_labels.dart';
 import '../theme/obsidian_tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../models/predictor_models.dart';
@@ -10,6 +11,7 @@ import '../theme/obsidian_ui_theme.dart';
 import '../theme/obsidian_responsive.dart';
 import '../widgets/obsidian_glass_card.dart';
 import '../widgets/obsidian_share_modal.dart';
+import '../widgets/prediction_why_card.dart';
 
 class PredictorScreen extends StatefulWidget {
   final ApiService apiService;
@@ -618,20 +620,23 @@ class _PredictorScreenState extends State<PredictorScreen> with LiveRefresh<Pred
         ),
       ),
 
+      if (pred.explanation != null)
+        PredictionWhyCard(explanation: pred.explanation!, selectedSource: _dataSource, isFtc: isFtc),
+
       // Alliance Breakdown Cards (Red & Blue side by side on desktop, stacked on mobile)
       if (isDesktop)
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _buildAllianceRoster(context, 'Red Alliance', red, const Color(0xFFEF4444), isDark, effectiveEpa, effectiveOpr, effectivexP)),
+            Expanded(child: _buildAllianceRoster(context, allianceLabel(context, red: true), red, ObsidianTokens.of(context).allianceRed, isDark, effectiveEpa, effectiveOpr, effectivexP)),
             const SizedBox(width: 16.0),
-            Expanded(child: _buildAllianceRoster(context, 'Blue Alliance', blue, const Color(0xFF3B82F6), isDark, effectiveEpa, effectiveOpr, effectivexP)),
+            Expanded(child: _buildAllianceRoster(context, allianceLabel(context, red: false), blue, ObsidianTokens.of(context).allianceBlue, isDark, effectiveEpa, effectiveOpr, effectivexP)),
           ],
         )
       else ...[
-        _buildAllianceRoster(context, 'Red Alliance', red, const Color(0xFFEF4444), isDark, effectiveEpa, effectiveOpr, effectivexP),
+        _buildAllianceRoster(context, allianceLabel(context, red: true), red, ObsidianTokens.of(context).allianceRed, isDark, effectiveEpa, effectiveOpr, effectivexP),
         const SizedBox(height: 16.0),
-        _buildAllianceRoster(context, 'Blue Alliance', blue, const Color(0xFF3B82F6), isDark, effectiveEpa, effectiveOpr, effectivexP),
+        _buildAllianceRoster(context, allianceLabel(context, red: false), blue, ObsidianTokens.of(context).allianceBlue, isDark, effectiveEpa, effectiveOpr, effectivexP),
       ],
     ];
   }

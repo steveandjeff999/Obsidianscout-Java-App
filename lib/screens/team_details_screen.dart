@@ -11,6 +11,7 @@ import '../theme/obsidian_ui_theme.dart';
 import '../widgets/obsidian_glass_card.dart';
 import '../widgets/obsidian_image_preview_card.dart';
 import '../widgets/obsidian_chart_interactive_wrapper.dart';
+import '../widgets/team_season_section.dart';
 import '../services/photo_values.dart';
 
 class TeamDetailsScreen extends StatefulWidget {
@@ -72,7 +73,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
     _loadData();
   }
 
@@ -366,11 +367,15 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
                 labelColor: Colors.white,
                 unselectedLabelColor: secondaryTextColor,
                 labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.0),
+                // Five tabs don't fit a phone's width, so they scroll there.
+                isScrollable: MediaQuery.sizeOf(context).width < 600,
+                tabAlignment: MediaQuery.sizeOf(context).width < 600 ? TabAlignment.start : null,
                 tabs: [
                   Tab(icon: const Icon(Icons.analytics_rounded, size: 18), text: context.tr('team_details.analytics', 'Analytics')),
                   Tab(icon: const Icon(Icons.calendar_month_rounded, size: 18), text: context.tr('team_details.matches', 'Matches')),
                   Tab(icon: const Icon(Icons.build_circle_rounded, size: 18), text: context.tr('team_details.pit_profile', 'Pit Profile')),
                   Tab(icon: const Icon(Icons.receipt_long_rounded, size: 18), text: context.tr('team_details.records', 'Records')),
+                  Tab(icon: const Icon(Icons.timeline_rounded, size: 18), text: context.tr('team_details.season', 'Season')),
                 ],
               ),
             ),
@@ -388,6 +393,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
                         _buildMatchesTab(context),
                         _buildPitTab(context),
                         _buildRecordsTab(context),
+                        TeamSeasonSection(apiService: widget.apiService, teamNumber: widget.team.teamNumber),
                       ],
                     ),
             ),

@@ -400,13 +400,14 @@ class _BatteryTrackerScreenState extends State<BatteryTrackerScreen> {
   }
 
   Widget _buildStatusBar(BatteryRoom? room) {
+    final tokens = ObsidianTokens.of(context);
     final status = room?.status ?? CollabStatus.connecting;
     final (Color dot, String text) = switch (status) {
-      CollabStatus.live => (Colors.greenAccent.shade400, context.tr('checklist.status.live', 'Live — changes save automatically')),
-      CollabStatus.readonly => (Colors.greenAccent.shade400, context.tr('checklist.status.readonly', 'Live — view only')),
-      CollabStatus.connecting => (ObsidianUITheme.warningOrange, context.tr('checklist.status.connecting', 'Connecting to live editing…')),
-      CollabStatus.reconnecting => (ObsidianUITheme.warningOrange, context.tr('checklist.status.reconnecting', 'Reconnecting… your changes are kept')),
-      CollabStatus.offline => (ObsidianUITheme.errorRed, context.tr('checklist.status.offline', 'Offline — your changes are kept on this device')),
+      CollabStatus.live => (tokens.success, context.tr('checklist.status.live', 'Live — changes save automatically')),
+      CollabStatus.readonly => (tokens.success, context.tr('checklist.status.readonly', 'Live — view only')),
+      CollabStatus.connecting => (tokens.warning, context.tr('checklist.status.connecting', 'Connecting to live editing…')),
+      CollabStatus.reconnecting => (tokens.warning, context.tr('checklist.status.reconnecting', 'Reconnecting… your changes are kept')),
+      CollabStatus.offline => (tokens.danger, context.tr('checklist.status.offline', 'Offline — your changes are kept on this device')),
     };
     final mySid = room?.session.sid;
     return Container(

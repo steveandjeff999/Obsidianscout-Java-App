@@ -18,6 +18,10 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
   final Color success;
   final Color warning;
   final Color danger;
+  final Color allianceRed;
+  final Color allianceBlue;
+  final Color allianceRedSurface;
+  final Color allianceBlueSurface;
 
   const ObsidianTokens({
     required this.ink,
@@ -34,7 +38,16 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
     required this.success,
     required this.warning,
     required this.danger,
+    required this.allianceRed,
+    required this.allianceBlue,
+    required this.allianceRedSurface,
+    required this.allianceBlueSurface,
   });
+
+  // Accessibility / colorblind preferences (synced from ApiService / SharedPreferences).
+  static String colorVisionProfile = 'off'; // off, protanopia, deuteranopia, tritanopia, high_contrast
+  static bool safeAllianceColors = false;
+  static bool showColorblindPatterns = false;
 
   // Radii: containers, controls, chips/badges.
   static const double radius = 6.0;
@@ -131,6 +144,10 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
     success: Color(0xFF1F9D6B),
     warning: Color(0xFFD9890B),
     danger: Color(0xFFD23F3F),
+    allianceRed: Color(0xFFD23F3F),
+    allianceBlue: Color(0xFF2563EB),
+    allianceRedSurface: Color(0x14D23F3F),
+    allianceBlueSurface: Color(0x142563EB),
   );
 
   static const ObsidianTokens dark = ObsidianTokens(
@@ -149,7 +166,69 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
     success: Color(0xFF3FC28F),
     warning: Color(0xFFF2B23A),
     danger: Color(0xFFF07171),
+    allianceRed: Color(0xFFEF4444),
+    allianceBlue: Color(0xFF3B82F6),
+    allianceRedSurface: Color(0x26EF4444),
+    allianceBlueSurface: Color(0x263B82F6),
   );
+
+  /// Applies color-vision profile and high-contrast / safe-alliance overrides.
+  ObsidianTokens withAccessibility({
+    required String profile,
+    required bool safeAlliances,
+    required bool dark,
+  }) {
+    var next = this;
+    switch (profile) {
+      case 'protanopia':
+      case 'deuteranopia':
+        next = next.copyWith(
+          success: dark ? const Color(0xFF56B4E9) : const Color(0xFF0072B2),
+          warning: dark ? const Color(0xFFF0E442) : const Color(0xFFE69F00),
+          danger: dark ? const Color(0xFFFF7A33) : const Color(0xFFD55E00),
+        );
+        break;
+      case 'tritanopia':
+        next = next.copyWith(
+          success: dark ? const Color(0xFF2ED9A6) : const Color(0xFF009E73),
+          warning: dark ? const Color(0xFFFBBF24) : const Color(0xFFE69F00),
+          danger: dark ? const Color(0xFFFF5C6C) : const Color(0xFFCC2936),
+        );
+        break;
+      case 'high_contrast':
+        next = next.copyWith(
+          ink: dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
+          muted: dark ? const Color(0xFFD4D4D8) : const Color(0xFF3F3F46),
+          bg: dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
+          surface: dark ? const Color(0xFF0A0A0C) : const Color(0xFFFFFFFF),
+          surface2: dark ? const Color(0xFF141418) : const Color(0xFFF4F4F5),
+          surface3: dark ? const Color(0xFF1E1E24) : const Color(0xFFE4E4E7),
+          accent: dark ? const Color(0xFF56B4E9) : const Color(0xFF005587),
+          accent2: dark ? const Color(0xFFF0E442) : const Color(0xFF0072B2),
+          accent3: dark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8),
+          border: dark ? const Color(0xFFD4D4D8) : const Color(0xFF1B1A17),
+          borderSubtle: dark ? const Color(0xFF71717A) : const Color(0xFF52525B),
+          success: dark ? const Color(0xFF56B4E9) : const Color(0xFF0072B2),
+          warning: dark ? const Color(0xFFFDE047) : const Color(0xFFD97706),
+          danger: dark ? const Color(0xFFFF7A33) : const Color(0xFFD55E00),
+        );
+        break;
+      case 'off':
+      default:
+        break;
+    }
+
+    if (safeAlliances || profile == 'tritanopia' || profile == 'high_contrast') {
+      next = next.copyWith(
+        allianceRed: dark ? const Color(0xFFFF7A33) : const Color(0xFFD55E00),
+        allianceBlue: dark ? const Color(0xFF56B4E9) : const Color(0xFF0072B2),
+        allianceRedSurface: dark ? const Color(0x2EFF7A33) : const Color(0x1AD55E00),
+        allianceBlueSurface: dark ? const Color(0x2E56B4E9) : const Color(0x1A0072B2),
+      );
+    }
+
+    return next;
+  }
 
   static ObsidianTokens of(BuildContext context) =>
       Theme.of(context).extension<ObsidianTokens>() ??
@@ -193,6 +272,10 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
     Color? success,
     Color? warning,
     Color? danger,
+    Color? allianceRed,
+    Color? allianceBlue,
+    Color? allianceRedSurface,
+    Color? allianceBlueSurface,
   }) {
     return ObsidianTokens(
       ink: ink ?? this.ink,
@@ -209,6 +292,10 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
       success: success ?? this.success,
       warning: warning ?? this.warning,
       danger: danger ?? this.danger,
+      allianceRed: allianceRed ?? this.allianceRed,
+      allianceBlue: allianceBlue ?? this.allianceBlue,
+      allianceRedSurface: allianceRedSurface ?? this.allianceRedSurface,
+      allianceBlueSurface: allianceBlueSurface ?? this.allianceBlueSurface,
     );
   }
 
@@ -231,6 +318,10 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
       success: l(success, other.success),
       warning: l(warning, other.warning),
       danger: l(danger, other.danger),
+      allianceRed: l(allianceRed, other.allianceRed),
+      allianceBlue: l(allianceBlue, other.allianceBlue),
+      allianceRedSurface: l(allianceRedSurface, other.allianceRedSurface),
+      allianceBlueSurface: l(allianceBlueSurface, other.allianceBlueSurface),
     );
   }
 }

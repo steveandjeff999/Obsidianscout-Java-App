@@ -14,6 +14,7 @@ import '../models/chat_models.dart';
 import '../models/validation_models.dart';
 import '../models/custom_analytics_models.dart';
 import '../models/predictor_models.dart';
+import '../models/insight_models.dart';
 import '../models/error_report_models.dart';
 import '../models/assignment_models.dart';
 import '../models/graph_models.dart';
@@ -49,6 +50,9 @@ class ApiService {
       "obsidianscout_use_server_custom_theme";
   static const String keyFontPreset = "obsidianscout_font_preset";
   static const String keyCustomFontName = "obsidianscout_custom_font_name";
+  static const String keyColorVisionProfile = "obsidianscout_color_vision_profile";
+  static const String keySafeAllianceColors = "obsidianscout_safe_alliance_colors";
+  static const String keyShowColorblindPatterns = "obsidianscout_show_cb_patterns";
   static const String keyUiMode = "obsidianscout_ui_mode";
   static const String keyDesktopTabs = "obsidianscout_desktop_tabs_enabled";
   static const String keyKeepScreenOnWhileScouting =
@@ -140,6 +144,12 @@ class ApiService {
       ValueNotifier<String>('default');
   final ValueNotifier<String> customFontNameNotifier =
       ValueNotifier<String>('');
+  final ValueNotifier<String> colorVisionProfileNotifier =
+      ValueNotifier<String>('off');
+  final ValueNotifier<bool> safeAllianceColorsNotifier =
+      ValueNotifier<bool>(false);
+  final ValueNotifier<bool> showColorblindPatternsNotifier =
+      ValueNotifier<bool>(false);
   final ValueNotifier<String> uiModeNotifier =
       ValueNotifier<String>('auto'); // 'auto', 'mobile', 'desktop'
   final ValueNotifier<bool> desktopTabsNotifier = ValueNotifier<bool>(true);
@@ -273,6 +283,9 @@ class ApiService {
   bool get useServerCustomTheme => useServerCustomThemeNotifier.value;
   ThemePresetModel? get currentCustomTheme => customThemeNotifier.value;
   String get fontPreset => fontPresetNotifier.value;
+  String get colorVisionProfile => colorVisionProfileNotifier.value;
+  bool get safeAllianceColors => safeAllianceColorsNotifier.value;
+  bool get showColorblindPatterns => showColorblindPatternsNotifier.value;
   String get customFontName => customFontNameNotifier.value;
   String get uiMode => uiModeNotifier.value;
   bool get desktopTabsEnabled => desktopTabsNotifier.value;
@@ -310,6 +323,39 @@ class ApiService {
     ObsidianUITheme.setFont(fontPresetNotifier.value, trimmed);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(keyCustomFontName, trimmed);
+  }
+
+  Future<void> setColorVisionProfile(String profile) async {
+    colorVisionProfileNotifier.value = profile;
+    ObsidianUITheme.setAccessibility(
+      colorVisionProfile: profile,
+      safeAllianceColors: safeAllianceColorsNotifier.value,
+      showPatterns: showColorblindPatternsNotifier.value,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(keyColorVisionProfile, profile);
+  }
+
+  Future<void> setSafeAllianceColors(bool enabled) async {
+    safeAllianceColorsNotifier.value = enabled;
+    ObsidianUITheme.setAccessibility(
+      colorVisionProfile: colorVisionProfileNotifier.value,
+      safeAllianceColors: enabled,
+      showPatterns: showColorblindPatternsNotifier.value,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(keySafeAllianceColors, enabled);
+  }
+
+  Future<void> setShowColorblindPatterns(bool enabled) async {
+    showColorblindPatternsNotifier.value = enabled;
+    ObsidianUITheme.setAccessibility(
+      colorVisionProfile: colorVisionProfileNotifier.value,
+      safeAllianceColors: safeAllianceColorsNotifier.value,
+      showPatterns: enabled,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(keyShowColorblindPatterns, enabled);
   }
 
   void _syncObsidianTheme() {
@@ -446,6 +492,18 @@ class ApiService {
     fontPresetNotifier.value = savedFontPreset;
     customFontNameNotifier.value = savedCustomFontName;
     ObsidianUITheme.setFont(savedFontPreset, savedCustomFontName);
+
+    final savedColorVisionProfile = prefs.getString(keyColorVisionProfile) ?? 'off';
+    final savedSafeAlliances = prefs.getBool(keySafeAllianceColors) ?? false;
+    final savedShowPatterns = prefs.getBool(keyShowColorblindPatterns) ?? false;
+    colorVisionProfileNotifier.value = savedColorVisionProfile;
+    safeAllianceColorsNotifier.value = savedSafeAlliances;
+    showColorblindPatternsNotifier.value = savedShowPatterns;
+    ObsidianUITheme.setAccessibility(
+      colorVisionProfile: savedColorVisionProfile,
+      safeAllianceColors: savedSafeAlliances,
+      showPatterns: savedShowPatterns,
+    );
 
     final savedUiMode = prefs.getString(keyUiMode) ?? 'auto';
     uiModeNotifier.value = savedUiMode;
@@ -4174,6 +4232,74 @@ class ApiService {
         }
       } catch (_) {}
     }
+    return null;
+  }
+
+  /// Season-long stats for one team from every data source (GET /api/team-season). The server calls
+  /// external APIs, so this is fetched only when asked for. Offline, or when the server fails, the last
+  /// answer for that team and year is returned instead. Throws [TeamSeasonException] when there is
+  /// neither.
+  Future<TeamSeasonResponse> fetchTeamSeason(int teamNumber, {int? year}) async {
+    final y = year ?? _currentSettings?.year ?? DateTime.now().year;
+    final cacheKey = 'cache_team_season_${currentProgram}_${teamNumber}_$y';
+
+    Future<TeamSeasonResponse?> cachedSeason() async {
+      final cached = await _getCache(cacheKey);
+      if (cached == null || cached.isEmpty) return null;
+      try {
+        final decoded = await _decodeCached(cached);
+        if (decoded is Map<String, dynamic>) return TeamSeasonResponse.fromJson(decoded);
+      } catch (_) {}
+      return null;
+    }
+
+    if (!_isOnline) {
+      final cached = await cachedSeason();
+      if (cached != null) return cached;
+      throw const TeamSeasonException('offline');
+    }
+
+    String failure;
+    try {
+      final uri = Uri.parse('$_currentServerUrl/api/team-season').replace(
+          queryParameters: {'teamNumber': '$teamNumber', 'year': '$y'});
+      final response = await http.get(uri, headers: _headers);
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          await _setCache(cacheKey, response.body);
+          return TeamSeasonResponse.fromJson(decoded);
+        }
+        failure = 'bad_response';
+      } else if (response.statusCode == 404) {
+        // An older server without the endpoint.
+        failure = 'unsupported';
+      } else if (response.statusCode == 429) {
+        // The server limits how many uncached season lookups a team may start each minute.
+        failure = 'rate_limited';
+      } else {
+        failure = 'HTTP ${response.statusCode}';
+      }
+    } catch (e) {
+      failure = e.toString();
+    }
+    final cached = await cachedSeason();
+    if (cached != null) return cached;
+    throw TeamSeasonException(failure);
+  }
+
+  /// The pre-event checklist (GET /api/event-readiness). Null when the user isn't an admin, the server
+  /// is too old to have it, or the device is offline: the card stays hidden then.
+  Future<EventReadinessResponse?> fetchEventReadiness() async {
+    if (!_isOnline) return null;
+    try {
+      final response = await http.get(
+          Uri.parse('$_currentServerUrl/api/event-readiness'),
+          headers: _headers);
+      if (response.statusCode != 200) return null;
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) return EventReadinessResponse.fromJson(decoded);
+    } catch (_) {}
     return null;
   }
 
@@ -9205,4 +9331,14 @@ class _ParkedSession {
     required this.savedUsername,
     required this.sessionPassword,
   });
+}
+
+/// Why [ApiService.fetchTeamSeason] has nothing to show: 'offline', 'unsupported' (older server) or an
+/// error message.
+class TeamSeasonException implements Exception {
+  final String reason;
+  const TeamSeasonException(this.reason);
+
+  @override
+  String toString() => reason;
 }

@@ -428,16 +428,17 @@ class _MyAssignmentsScreenState extends State<MyAssignmentsScreen>
   }
 
   Color _getStatusColor(String status) {
+    final tokens = ObsidianTokens.of(context);
     switch (status.toUpperCase()) {
       case 'COMPLETED':
-        return ObsidianUITheme.successGreen; // Green
+        return tokens.success;
       case 'IN_PROGRESS':
-        return const Color(0xFF3B82F6); // Blue
+        return tokens.allianceBlue;
       case 'SKIPPED':
       case 'MISSED':
-        return const Color(0xFFEF4444); // Red
+        return tokens.danger;
       default:
-        return ObsidianUITheme.warningOrange; // Amber
+        return tokens.warning;
     }
   }
 

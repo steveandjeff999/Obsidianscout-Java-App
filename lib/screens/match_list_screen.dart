@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/obsidian_page_header.dart';
+import '../theme/alliance_labels.dart';
 import '../theme/obsidian_tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../models/team_match_models.dart';
@@ -404,66 +405,93 @@ class _MatchListScreenState extends State<MatchListScreen> with LiveRefresh<Matc
               children: [
                 // Red alliance
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                  child: Builder(
+                    builder: (context) {
+                      final tokens = ObsidianTokens.of(context);
+                      final showPatterns = ObsidianTokens.showColorblindPatterns;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: ObsidianUITheme.errorRed)),
-                          const SizedBox(width: 4),
-                          Text('Red Alliance', style: TextStyle(fontSize: 10, color: Colors.redAccent.withValues(alpha: 0.8), fontWeight: FontWeight.bold)),
+                          Row(
+                            children: [
+                              if (showPatterns)
+                                Icon(Icons.square_rounded, size: 10, color: tokens.allianceRed)
+                              else
+                                Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: tokens.allianceRed)),
+                              const SizedBox(width: 4),
+                              Text(
+                                allianceLabel(context, red: true),
+                                style: TextStyle(fontSize: 10, color: tokens.allianceRed, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: match.redTeams
+                                .map((t) => Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: tokens.allianceRedSurface,
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                          color: tokens.allianceRed.withValues(alpha: showPatterns ? 0.85 : 0.4),
+                                          width: showPatterns ? 1.4 : 1.0,
+                                        ),
+                                      ),
+                                      child: Text(t, style: TextStyle(fontSize: 12, color: tokens.allianceRed, fontWeight: FontWeight.bold)),
+                                    ))
+                                .toList(),
+                          ),
                         ],
-                      ),
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: match.redTeams
-                            .map((t) => Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: ObsidianUITheme.errorRed.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: ObsidianUITheme.errorRed.withValues(alpha: 0.4)),
-                                  ),
-                                  child: Text(t, style: const TextStyle(fontSize: 12, color: ObsidianUITheme.errorRed, fontWeight: FontWeight.bold)),
-                                ))
-                            .toList(),
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 ),
                 Container(width: 1, height: 36, color: ObsidianUITheme.getBorderColor(context)),
                 const SizedBox(width: 12),
                 // Blue alliance
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                  child: Builder(
+                    builder: (context) {
+                      final tokens = ObsidianTokens.of(context);
+                      final showPatterns = ObsidianTokens.showColorblindPatterns;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: ObsidianUITheme.defaultPrimaryAccent)),
-                          const SizedBox(width: 4),
-                          Text('Blue Alliance', style: TextStyle(fontSize: 10, color: Colors.blueAccent.withValues(alpha: 0.8), fontWeight: FontWeight.bold)),
+                          Row(
+                            children: [
+                              Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: tokens.allianceBlue)),
+                              const SizedBox(width: 4),
+                              Text(
+                                allianceLabel(context, red: false),
+                                style: TextStyle(fontSize: 10, color: tokens.allianceBlue, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: match.blueTeams
+                                .map((t) => Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: tokens.allianceBlueSurface,
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                          color: tokens.allianceBlue.withValues(alpha: showPatterns ? 0.85 : 0.4),
+                                          width: showPatterns ? 1.4 : 1.0,
+                                        ),
+                                      ),
+                                      child: Text(t, style: TextStyle(fontSize: 12, color: tokens.allianceBlue, fontWeight: FontWeight.bold)),
+                                    ))
+                                .toList(),
+                          ),
                         ],
-                      ),
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: match.blueTeams
-                            .map((t) => Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: Colors.blue.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: Colors.blue.withValues(alpha: 0.4)),
-                                  ),
-                                  child: Text(t, style: const TextStyle(fontSize: 12, color: ObsidianUITheme.defaultPrimaryAccent, fontWeight: FontWeight.bold)),
-                                ))
-                            .toList(),
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 ),
               ],

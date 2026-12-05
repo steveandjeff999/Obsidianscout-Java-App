@@ -1,3 +1,5 @@
+import 'insight_models.dart';
+
 class Match13TeamxPDetail {
   final double? xpPost;
   final double? xpPre;
@@ -233,6 +235,9 @@ class MatchPredictionResponse {
   final bool useMatch13xP;
   final Match13PredictionDetail? match13Pred;
 
+  /// Why the sources favor one alliance (newer servers only).
+  final PredictionExplanation? explanation;
+
   MatchPredictionResponse({
     required this.matchKey,
     required this.label,
@@ -242,6 +247,7 @@ class MatchPredictionResponse {
     this.useTbaOpr = false,
     this.useMatch13xP = false,
     this.match13Pred,
+    this.explanation,
   });
 
   factory MatchPredictionResponse.fromJson(Map<String, dynamic> json) {
@@ -260,6 +266,9 @@ class MatchPredictionResponse {
       match13Pred: json['match13Pred'] is Map<String, dynamic>
           ? Match13PredictionDetail.fromJson(json['match13Pred'] as Map<String, dynamic>)
           : null,
+      explanation: json['explanation'] is Map
+          ? PredictionExplanation.fromJson(Map<String, dynamic>.from(json['explanation'] as Map))
+          : null,
     );
   }
 
@@ -273,6 +282,7 @@ class MatchPredictionResponse {
       'useTbaOpr': useTbaOpr,
       'useMatch13xP': useMatch13xP,
       if (match13Pred != null) 'match13Pred': match13Pred!.toJson(),
+      if (explanation != null) 'explanation': explanation!.toJson(),
     };
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../theme/obsidian_tokens.dart';
 import '../theme/obsidian_ui_theme.dart';
 import '../widgets/obsidian_feedback.dart';
 import '../widgets/obsidian_glass_card.dart';
@@ -330,8 +331,8 @@ class _AlliancesScreenState extends State<AlliancesScreen> with LiveRefresh<Alli
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(jsonStr(a['name']), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: primary)),
-                if (isActive) PortedBadge(context.tr('alliances.active_badge', 'Active'), color: ObsidianUITheme.successGreen),
-                if (misconfigured) PortedBadge('Needs Setup (${issues.length})', color: ObsidianUITheme.warningOrange),
+                if (isActive) PortedBadge(context.tr('alliances.active_badge', 'Active'), color: ObsidianTokens.of(context).success),
+                if (misconfigured) PortedBadge(context.tr('alliances.needs_setup', {'n': '${issues.length}'}), color: ObsidianTokens.of(context).warning),
               ],
             ),
             const SizedBox(height: 4),
@@ -349,7 +350,7 @@ class _AlliancesScreenState extends State<AlliancesScreen> with LiveRefresh<Alli
               const SizedBox(height: 8),
               Text(
                 'Configuration Incomplete: ${issues.map((i) => i['category']).join(', ')}. Scouting forms and schedule syncing are falling back to local team settings.',
-                style: const TextStyle(fontSize: 12, color: ObsidianUITheme.warningOrange),
+                style: TextStyle(fontSize: 12, color: ObsidianTokens.of(context).warning),
               ),
             ],
             if (jsonStr(a['notes']).isNotEmpty) ...[

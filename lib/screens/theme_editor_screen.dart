@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../theme/obsidian_tokens.dart';
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 import '../models/config_models.dart';
 import '../services/api_service.dart';
 import '../theme/obsidian_ui_theme.dart';
@@ -64,6 +65,7 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
   double _darkBgAngle = 135.0;
 
   bool _previewIsDark = true;
+  String _previewVisionSim = 'off';
 
   @override
   void initState() {
@@ -1325,17 +1327,39 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
             runSpacing: 8,
             children: [
               Text('Visual Theme Preview', style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 16)),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: primaryText,
-                  side: BorderSide(color: ObsidianUITheme.getBorderColor(context)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ObsidianTokens.radiusPill)),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  visualDensity: VisualDensity.compact,
-                ),
-                onPressed: () => setState(() => _previewIsDark = !_previewIsDark),
-                icon: Icon(_previewIsDark ? Icons.light_mode : Icons.dark_mode, size: 16),
-                label: Text(_previewIsDark ? 'Preview Light' : 'Preview Dark', style: const TextStyle(fontSize: 12)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButton<String>(
+                    value: _previewVisionSim,
+                    dropdownColor: surface,
+                    style: TextStyle(color: primaryText, fontSize: 12, fontWeight: FontWeight.w600),
+                    underline: const SizedBox.shrink(),
+                    items: [
+                      DropdownMenuItem(value: 'off', child: Text(context.tr('theme_editor.sim_normal', 'Vision: Normal'))),
+                      DropdownMenuItem(value: 'protanopia', child: Text(context.tr('theme_editor.sim_protanopia', 'Sim: Protanopia'))),
+                      DropdownMenuItem(value: 'deuteranopia', child: Text(context.tr('theme_editor.sim_deuteranopia', 'Sim: Deuteranopia'))),
+                      DropdownMenuItem(value: 'tritanopia', child: Text(context.tr('theme_editor.sim_tritanopia', 'Sim: Tritanopia'))),
+                      DropdownMenuItem(value: 'achromatopsia', child: Text(context.tr('theme_editor.sim_monochrome', 'Sim: Monochrome'))),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _previewVisionSim = v);
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: primaryText,
+                      side: BorderSide(color: ObsidianUITheme.getBorderColor(context)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ObsidianTokens.radiusPill)),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => setState(() => _previewIsDark = !_previewIsDark),
+                    icon: Icon(_previewIsDark ? Icons.light_mode : Icons.dark_mode, size: 16),
+                    label: Text(_previewIsDark ? context.tr('theme_editor.preview_light', 'Preview Light') : context.tr('theme_editor.preview_dark', 'Preview Dark'), style: const TextStyle(fontSize: 12)),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1344,8 +1368,10 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
               style: TextStyle(color: secondaryText, fontSize: 13)),
           const SizedBox(height: 16),
 
-          // Sandbox container
-          Container(
+          // Sandbox container (wrapped with optional color-vision simulation filter)
+          ColorFiltered(
+            colorFilter: _colorSimulationFilter(_previewVisionSim),
+            child: Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               gradient: bgGrad,
@@ -1494,8 +1520,45 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
               ],
             ),
           ),
+          ),
         ],
       ),
     );
+  }
+
+  static ColorFilter _colorSimulationFilter(String sim) {
+    switch (sim) {
+      case 'protanopia':
+        return const ColorFilter.matrix(<double>[
+          0.567, 0.433, 0.0, 0, 0,
+          0.558, 0.442, 0.0, 0, 0,
+          0.0, 0.242, 0.758, 0, 0,
+          0, 0, 0, 1, 0,
+        ]);
+      case 'deuteranopia':
+        return const ColorFilter.matrix(<double>[
+          0.625, 0.375, 0.0, 0, 0,
+          0.700, 0.300, 0.0, 0, 0,
+          0.0, 0.300, 0.700, 0, 0,
+          0, 0, 0, 1, 0,
+        ]);
+      case 'tritanopia':
+        return const ColorFilter.matrix(<double>[
+          0.950, 0.050, 0.0, 0, 0,
+          0.0, 0.433, 0.567, 0, 0,
+          0.0, 0.475, 0.525, 0, 0,
+          0, 0, 0, 1, 0,
+        ]);
+      case 'achromatopsia':
+        return const ColorFilter.matrix(<double>[
+          0.299, 0.587, 0.114, 0, 0,
+          0.299, 0.587, 0.114, 0, 0,
+          0.299, 0.587, 0.114, 0, 0,
+          0, 0, 0, 1, 0,
+        ]);
+      case 'off':
+      default:
+        return const ColorFilter.mode(Colors.transparent, BlendMode.dst);
+    }
   }
 }
