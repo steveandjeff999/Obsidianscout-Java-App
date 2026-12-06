@@ -8,6 +8,7 @@ import '../theme/obsidian_ui_theme.dart';
 /// js/layout/navigation.js, plus the app-only pages, so both sidebars find the same things.
 const Map<String, List<String>> kPageSearchKeywords = {
   'dashboard': ['home', 'main', 'overview', 'summary', 'inicio', 'panel'],
+  'my-stats': ['stats', 'accuracy', 'my record', 'progress', 'streak', 'mis estadisticas'],
   'my-assignments': ['tasks', 'todo', 'assigned', 'schedule', 'mis tareas', 'asignaciones'],
   'scout': ['match scouting', 'form', 'entry', 'submit', 'partido', 'formulario'],
   'pit-scout': ['pits', 'inspection', 'robot specs', 'dimensions', 'inspeccion', 'foso'],

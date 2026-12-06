@@ -1,3 +1,4 @@
+import 'user_export_service.dart';
 import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -92,6 +93,8 @@ class FcmHelper {
       _messageSubscription?.cancel();
       _messageSubscription = FirebaseMessaging.onMessage.listen((message) {
         if (message.data['type'] == 'widget_refresh') HomeWidgetService.instance.requestRefresh();
+        // The socket may be on another server than the one that made the export; MainShell drops repeats.
+        if (message.data['type'] == 'user_export') UserExportService.emit(Map<String, dynamic>.from(message.data));
         // In the foreground the notification socket usually shows it first; the overlay skips ids it has shown.
         if (message.data['type'] == 'slack') SlackBannerOverlay.show(_slackBannerFrom(message));
       });
@@ -143,6 +146,10 @@ class FcmHelper {
       // Handle background notification tap
       _messageOpenedAppSubscription?.cancel();
       _messageOpenedAppSubscription = FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+        if (message.data['type'] == 'user_export') {
+          UserExportService.emit({...message.data, 'opened': true});
+          return;
+        }
         if (message.data['type'] == 'slack') {
           SlackBannerOverlay.open(_slackBannerFrom(message));
           return;
@@ -154,7 +161,10 @@ class FcmHelper {
 
       // Handle terminated app launch from notification
       final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
-      if (initialMessage != null && initialMessage.data['type'] == 'slack') {
+      if (initialMessage != null && initialMessage.data['type'] == 'user_export') {
+        // MainShell subscribes a moment later; let it.
+        Future.delayed(const Duration(seconds: 2), () => UserExportService.emit({...initialMessage.data, 'opened': true}));
+      } else if (initialMessage != null && initialMessage.data['type'] == 'slack') {
         SlackBannerOverlay.open(_slackBannerFrom(initialMessage));
       } else if (initialMessage != null) {
         final groupName = initialMessage.data['groupName'] as String? ?? 'general';

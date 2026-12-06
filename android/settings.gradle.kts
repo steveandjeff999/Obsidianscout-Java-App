@@ -25,3 +25,5 @@ plugins {
 }
 
 include(":app")
+// Wear OS tile + complication (#49), phone relay only.
+include(":wear")

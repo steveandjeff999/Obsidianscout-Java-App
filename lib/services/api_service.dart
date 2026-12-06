@@ -2762,6 +2762,17 @@ class ApiService {
     return cached == null ? {} : parse(cached);
   }
 
+  /// Feature flags turned on for this user's team (#84), from /api/auth/me's `features`.
+  Set<String> _features = <String>{};
+
+  void _readFeatures(Map jsonMap) {
+    final list = jsonMap['features'];
+    if (list is List) _features = list.map((e) => e.toString()).toSet();
+  }
+
+  /// True when the server turned this feature flag on for the user's team (config/FeatureFlags.kt).
+  bool hasFeature(String key) => _features.contains(key);
+
   // User Profile & Settings
   Future<UserModel?> fetchCurrentUser() async {
     final cached = await _getCache("cache_auth_me");
@@ -2777,6 +2788,7 @@ class ApiService {
           if (userObj.isNotEmpty) {
             _currentUser = UserModel.fromJson(userObj);
           }
+          _readFeatures(jsonMap);
         }
       } catch (_) {}
     }
@@ -2792,6 +2804,7 @@ class ApiService {
           final jsonMap = jsonDecode(response.body);
           if (jsonMap is Map) {
             await _setCache("cache_auth_me", response.body);
+            _readFeatures(jsonMap);
             final userObj = jsonMap['user'] is Map
                 ? (jsonMap['user'] as Map<String, dynamic>)
                 : (jsonMap is Map<String, dynamic>
@@ -9185,6 +9198,56 @@ class ApiService {
     }
   }
 
+  // ------------------------------------------------------------------ pinned pages (#17)
+
+  /// The user's pinned page ids, in their order. Shared with the website (/api/user/preferences/pinned-pages),
+  /// so pins follow the user to every device. The website's 'assignments' page is this app's 'scout-assignments'.
+  final ValueNotifier<List<String>> pinnedPagesNotifier = ValueNotifier<List<String>>(const []);
+  static const int maxPinnedPages = 8;
+  static const Map<String, String> _pinWebToApp = {'assignments': 'scout-assignments'};
+  static const Map<String, String> _pinAppToWeb = {'scout-assignments': 'assignments'};
+
+  List<String> _pinsFrom(dynamic data) {
+    final pages = data is Map ? data['pages'] : null;
+    if (pages is! List) return const [];
+    return pages.map((e) => _pinWebToApp[e.toString()] ?? e.toString()).toList();
+  }
+
+  Future<void> loadPinnedPages() async {
+    final res = await requestJson('GET', '/api/user/preferences/pinned-pages', cacheKey: 'cache_pinned_pages');
+    if (res.success) pinnedPagesNotifier.value = _pinsFrom(res.data);
+  }
+
+  bool isPagePinned(String pageId) => pinnedPagesNotifier.value.contains(pageId);
+
+  /// Pins or unpins [pageId]. Returns false when the 8-pin limit stops a new pin. The change shows at once;
+  /// if the server can't be reached it stays on this device until the next successful load.
+  Future<bool> togglePinnedPage(String pageId) async {
+    final pins = List<String>.from(pinnedPagesNotifier.value);
+    if (pins.contains(pageId)) {
+      pins.remove(pageId);
+    } else {
+      if (pins.length >= maxPinnedPages) return false;
+      pins.add(pageId);
+    }
+    await setPinnedPages(pins);
+    return true;
+  }
+
+  /// Saves the pinned pages in this order (reordering, #17). Shows at once; returns false when the server couldn't
+  /// be reached (the order then stays on this device until the next successful load).
+  Future<bool> setPinnedPages(List<String> pages) async {
+    final pins = pages.toSet().take(maxPinnedPages).toList();
+    pinnedPagesNotifier.value = pins;
+    final res = await requestJson('PUT', '/api/user/preferences/pinned-pages',
+        body: {'pages': pins.map((p) => _pinAppToWeb[p] ?? p).toList()});
+    if (res.success) {
+      pinnedPagesNotifier.value = _pinsFrom(res.data);
+      await _setCache('cache_pinned_pages', jsonEncode(res.data));
+    }
+    return res.success;
+  }
+
   /// JSON call for the screens ported straight from website pages (analytics, alliances, storage, banners, ...).
   /// They use the same endpoints and keep the server's JSON shape, so [ApiResponse.data] is the decoded body.
   /// With [cacheKey], a GET saves the body and falls back to the saved copy when offline or on failure.
@@ -9252,7 +9315,7 @@ class ApiService {
   /// Downloads a file the website links to directly (CSV reports, backups). [ApiResponse.message] holds the
   /// server's file name from Content-Disposition when it sends one.
   Future<ApiResponse<Uint8List>> requestBytes(String path,
-      {Map<String, String>? query}) async {
+      {Map<String, String>? query, String method = 'GET'}) async {
     if (!_isOnline)
       return const ApiResponse.error(
           isOffline: true, message: 'You are offline.');
@@ -9260,7 +9323,9 @@ class ApiService {
       var uri = Uri.parse('$_currentServerUrl$path');
       if (query != null && query.isNotEmpty)
         uri = uri.replace(queryParameters: {...uri.queryParameters, ...query});
-      final response = await http.get(uri, headers: _headers);
+      final response = method == 'POST'
+          ? await http.post(uri, headers: _headers)
+          : await http.get(uri, headers: _headers);
       _checkResponse(response);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         return ApiResponse.fromHttpResponse(response,

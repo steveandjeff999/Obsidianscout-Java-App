@@ -292,6 +292,10 @@ class HomeWidgetService {
   }
 
   static Future<void> _redrawAll() async {
+    try {
+      // Pass the new snapshot on to a paired Wear OS watch (#49); no-op without one.
+      await _channel.invokeMethod('wearSync');
+    } catch (_) {}
     for (final k in kinds) {
       try {
         await HomeWidget.updateWidget(qualifiedAndroidName: k.qualifiedAndroidName);

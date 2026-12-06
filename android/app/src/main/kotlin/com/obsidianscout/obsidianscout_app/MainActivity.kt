@@ -1,12 +1,17 @@
 package com.obsidianscout.obsidianscout_app
 
+import android.content.Intent
+import android.content.IntentFilter
 import android.hardware.input.InputManager
+import android.os.BatteryManager
+import android.os.StatFs
 import android.os.Handler
 import android.view.KeyEvent
 import android.view.MotionEvent
 import com.obsidianscout.obsidianscout_app.widgets.WidgetAccessGate
 import com.obsidianscout.obsidianscout_app.widgets.WidgetScheduler
 import com.obsidianscout.obsidianscout_app.widgets.WidgetUpdater
+import com.obsidianscout.obsidianscout_app.widgets.WearRelay
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -33,6 +38,32 @@ class MainActivity : FlutterFragmentActivity(), GamepadsCompatibleActivity {
                         WidgetScheduler.stopIfUnused(applicationContext)
                     }
                     result.success(true)
+                }
+                // The app wrote a new snapshot: pass it on to a paired watch (#49).
+                "wearSync" -> {
+                    WearRelay.push(applicationContext)
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        // Battery and free storage for the low-battery / low-storage warning (#76, lib/services/device_status_service.dart).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "obsidianscout/device").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "status" -> {
+                    val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                    val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+                    val status = battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+                    val pct = if (level >= 0 && scale > 0) (level * 100 / scale) else null
+                    val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+                    val freeMb = try {
+                        val stat = StatFs(filesDir.absolutePath)
+                        (stat.availableBytes / (1024L * 1024L)).toInt()
+                    } catch (e: Exception) {
+                        null
+                    }
+                    result.success(mapOf("batteryPct" to pct, "charging" to charging, "freeStorageMb" to freeMb))
                 }
                 else -> result.notImplemented()
             }

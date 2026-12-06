@@ -99,7 +99,8 @@ object WidgetUpdater {
         }
     }
 
-    fun anyPlaced(context: Context) = WidgetKind.entries.any { it.placedIds(context).isNotEmpty() }
+    /** A watch tile or complication (#49) counts as placed: it draws from the same snapshot. */
+    fun anyPlaced(context: Context) = WidgetKind.entries.any { it.placedIds(context).isNotEmpty() } || WearRelay.active(context)
 }
 
 /**
@@ -146,6 +147,7 @@ object WidgetScheduler {
      * handle rather than conflicting with Glance's receiver).
      */
     fun onWidgetsUpdated(context: Context) {
+        WearRelay.push(context)
         val prefs = WidgetPrefs.of(context)
         val now = System.currentTimeMillis() / 1000
         val fetchedAt = WidgetPrefs.long(prefs, WidgetPrefs.FETCHED_AT)
@@ -331,7 +333,8 @@ object WidgetFetcher {
         val server = prefs.getString(WidgetPrefs.SERVER_URL, null)?.trimEnd('/')?.takeIf { it.isNotBlank() }
         if (token == null || server == null) return Outcome.NO_CREDENTIALS
 
-        val placed = WidgetKind.entries.filter { it.placedIds(context).isNotEmpty() }.joinToString(",") { it.id }
+        val placed = (WidgetKind.entries.filter { it.placedIds(context).isNotEmpty() }.map { it.id } +
+            listOfNotNull("next_match".takeIf { WearRelay.active(context) })).distinct().joinToString(",")
         val url = Uri.parse("$server/api/widgets/snapshot").buildUpon().appendQueryParameter("placed", placed).build().toString()
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
@@ -353,6 +356,7 @@ object WidgetFetcher {
                         .putLong(WidgetPrefs.FETCHED_AT, now)
                         .putBoolean(WidgetPrefs.AUTH_EXPIRED, false)
                         .apply()
+                    WearRelay.push(context)
                     Outcome.UPDATED
                 }
                 304 -> {
@@ -371,6 +375,7 @@ object WidgetFetcher {
                         .putString(WidgetPrefs.SNAPSHOT, """{"v":1,"signedOut":true}""")
                         .putLong(WidgetPrefs.FETCHED_AT, now)
                         .apply()
+                    WearRelay.push(context)
                     Outcome.SIGNED_OUT
                 }
                 else -> Outcome.FAILED

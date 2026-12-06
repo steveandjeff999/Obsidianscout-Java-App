@@ -1,3 +1,5 @@
+import '../widgets/ported_page_kit.dart';
+import '../services/user_export_service.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -29,6 +31,8 @@ import '../widgets/slack_banner_overlay.dart';
 import '../widgets/app_update_dialog.dart';
 import '../widgets/obsidian_account_switcher.dart';
 import '../widgets/obsidian_banner_widget.dart';
+import '../widgets/device_warning_banner.dart';
+import '../services/device_status_service.dart';
 import '../widgets/obsidian_bottom_nav.dart';
 import '../widgets/last_updated_line.dart';
 import '../widgets/obsidian_desktop_app_bar.dart';
@@ -49,6 +53,11 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
+  /// Low-battery / low-storage warnings (#76); Android only.
+  late final DeviceStatusService _deviceStatus = DeviceStatusService(widget.apiService)..start();
+
+  /// Match, pit, qual and prescout scouting screens show the device warning.
+  static const Set<int> _scoutingScreens = {1, 2, 3, 11};
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final List<int> _screenHistory = [];
   DateTime? _lastBackPressTime;
@@ -172,6 +181,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   StreamSubscription<IpBlockInfo>? _ipBlockedSub;
   bool _showingIpBlock = false;
   StreamSubscription<WidgetLaunch>? _widgetLaunchSub;
+  StreamSubscription<Map<String, dynamic>>? _userExportSub;
+  final Set<String> _seenExportEvents = {};
 
   /// A home-screen widget tap waiting for sign-in or unlock.
   WidgetLaunch? _pendingWidgetLaunch;
@@ -369,6 +380,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     WidgetsBinding.instance.addObserver(this);
     _pendingWidgetLaunch = HomeWidgetService.instance.takeInitialLaunch();
+    _userExportSub = UserExportService.events.listen(_onUserExportEvent);
     _widgetLaunchSub = HomeWidgetService.instance.launches.listen((launch) {
       if (!mounted) return;
       setState(() => _pendingWidgetLaunch = launch);
@@ -622,14 +634,48 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     )..connect();
   }
 
+  /// Export my data (#87) finished: a snackbar with Download, or the download itself when the user tapped the push.
+  Future<void> _onUserExportEvent(Map<String, dynamic> e) async {
+    if (!mounted) return;
+    final jobId = e['jobId']?.toString() ?? '';
+    final status = e['status']?.toString() ?? '';
+    if (jobId.isEmpty) return;
+    final opened = e['opened'] == true;
+    if (!opened && !_seenExportEvents.add('$jobId:$status')) return;
+    if (status == 'failed') {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.tr('export.failed_retry', 'The data export failed. You can try again now.'))));
+      return;
+    }
+    if (status != 'ready') return;
+    Future<void> download() async {
+      final res = await widget.apiService.requestBytes(UserExportService.downloadPath(jobId));
+      if (!mounted) return;
+      await saveDownloadedBytes(context, res, 'obsidianscout-data.zip', 'application/zip');
+    }
+    if (opened) {
+      await download();
+      return;
+    }
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      duration: const Duration(seconds: 12),
+      behavior: SnackBarBehavior.floating,
+      content: Text(e['title']?.toString() ?? context.tr('export.ready_title', 'Your data export is ready')),
+      action: SnackBarAction(label: context.tr('export.download', 'Download'), onPressed: download),
+    ));
+  }
+
   @override
   void dispose() {
+    _deviceStatus.stop();
     widget.apiService.permissionsNotifier.removeListener(_onPermissionsChanged);
     widget.apiService.keepScreenOnWhileScoutingNotifier.removeListener(_onKeepScreenOnChanged);
     if (_wakelockEnabled) WakelockPlus.disable();
     _sidebarSearchRequests.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _widgetLaunchSub?.cancel();
+    _userExportSub?.cancel();
     _onlineSub?.cancel();
     _serverErrorSub?.cancel();
     _sessionRevokedSub?.cancel();
@@ -1338,6 +1384,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                             ObsidianBannerWidget(
                               apiService: widget.apiService,
                               isBarsVisible: _isBarsVisible,
+                            ),
+                            DeviceWarningBanner(
+                              apiService: widget.apiService,
+                              service: _deviceStatus,
+                              visible: _scoutingScreens.contains(_currentIndex),
                             ),
                             Expanded(
                               child: pageArea,

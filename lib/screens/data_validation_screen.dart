@@ -1,3 +1,4 @@
+import 'disagreements_screen.dart';
 import 'package:flutter/material.dart';
 import '../widgets/obsidian_page_header.dart';
 import '../theme/obsidian_tokens.dart';
@@ -250,6 +251,22 @@ class _DataValidationScreenState extends State<DataValidationScreen> with LiveRe
             ObsidianPageHeader(
               title: context.tr('nav.data-validation', 'Data Validation & Anomaly Detection'),
               description: context.tr('subtitle.data-validation', 'Compare scouting entries vs official match scores & EPA/OPR'),
+            ),
+            // Scout disagreements review (#28)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: OutlinedButton.icon(
+                  onPressed: _selectedEventKey.isEmpty
+                      ? null
+                      : () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => DisagreementsScreen(apiService: widget.apiService, eventKey: _selectedEventKey),
+                          )),
+                  icon: const Icon(Icons.rule_rounded, size: 18),
+                  label: Text(context.tr('dv.disagreements_tab', 'Scout Disagreements')),
+                ),
+              ),
             ),
             // Controls Card
             ObsidianGlassCard(

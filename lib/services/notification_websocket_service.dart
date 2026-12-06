@@ -1,3 +1,4 @@
+import 'user_export_service.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -94,6 +95,8 @@ class NotificationWebSocketService {
         final body = data['body'] as String? ?? '';
         final sender = data['sender'] as String? ?? 'Team Member';
         onNotificationReceived(groupName, title, body, sender);
+      } else if (data['type'] == 'user_export') {
+        UserExportService.emit(Map<String, dynamic>.from(data));
       } else if (data['type'] == 'slack_notification') {
         _deliverSlack(SlackBanner.fromJson(data));
       } else if (data['type'] == 'invalidate') {

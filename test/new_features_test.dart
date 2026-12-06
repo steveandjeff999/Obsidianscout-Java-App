@@ -151,11 +151,12 @@ void main() {
 
   group('new app pages', () {
     test('docs, tutorials, public data and assistant are registered', () {
-      expect(ShellScreenRegistry.screenCount, 59);
+      expect(ShellScreenRegistry.screenCount, 60);
+      expect(ShellScreenRegistry.getPageIdForIndex(59), 'my-stats'); // #14 My stats
       expect(ShellScreenRegistry.titleKeys.length, ShellScreenRegistry.screenCount);
       expect(ShellScreenRegistry.subtitleKeys.length, ShellScreenRegistry.screenCount);
       final ids = [for (var i = 0; i < ShellScreenRegistry.screenCount; i++) ShellScreenRegistry.getPageIdForIndex(i)];
-      expect(ids.sublist(55), ['docs', 'tutorials', 'public-data', 'assistant']);
+      expect(ids.sublist(55), ['docs', 'tutorials', 'public-data', 'assistant', 'my-stats']);
       expect(ids.toSet().length, ids.length, reason: 'page ids must be unique');
     });
 

@@ -118,6 +118,8 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
   bool _chatEnabled = true;
   /// Null until the server reports it (older servers don't); saving null keeps the server's value.
   bool? _matchPredictionsEnabled;
+  bool? _scoutsSeeOwnAccuracy;
+  bool? _showScoutDeviceStatus;
   bool? _dataPublic;
   bool? _dataPublicIncludeNotes;
   bool _registrationLocked = false;
@@ -161,6 +163,8 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
   String _permissionsSnapshot() => jsonEncode([
         _chatEnabled,
         _matchPredictionsEnabled,
+        _scoutsSeeOwnAccuracy,
+        _showScoutDeviceStatus,
         _dataPublic,
         _dataPublicIncludeNotes,
         _registrationLocked,
@@ -254,6 +258,8 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
     _recencyBias = fresh.recencyBias;
     _chatEnabled = fresh.chatEnabled;
     _matchPredictionsEnabled = fresh.matchPredictionsEnabled;
+    _scoutsSeeOwnAccuracy = fresh.scoutsSeeOwnAccuracy;
+    _showScoutDeviceStatus = fresh.showScoutDeviceStatus;
     _dataPublic = fresh.dataPublic;
     _dataPublicIncludeNotes = fresh.dataPublicIncludeNotes;
     _registrationLocked = fresh.registrationLocked;
@@ -339,6 +345,8 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
       _recencyBias = _currentSettings.recencyBias;
       _chatEnabled = _currentSettings.chatEnabled;
       _matchPredictionsEnabled = _currentSettings.matchPredictionsEnabled;
+      _scoutsSeeOwnAccuracy = _currentSettings.scoutsSeeOwnAccuracy;
+      _showScoutDeviceStatus = _currentSettings.showScoutDeviceStatus;
       _dataPublic = _currentSettings.dataPublic;
       _dataPublicIncludeNotes = _currentSettings.dataPublicIncludeNotes;
       _registrationLocked = _currentSettings.registrationLocked;
@@ -1087,6 +1095,8 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
       recencyBias: _recencyBias,
       chatEnabled: _chatEnabled,
       matchPredictionsEnabled: _matchPredictionsEnabled,
+      scoutsSeeOwnAccuracy: _scoutsSeeOwnAccuracy,
+      showScoutDeviceStatus: _showScoutDeviceStatus,
       dataPublic: _dataPublic,
       dataPublicIncludeNotes: _dataPublicIncludeNotes,
       registrationLocked: _registrationLocked,
@@ -1142,6 +1152,8 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
     final updated = _currentSettings.copyWith(
       chatEnabled: _chatEnabled,
       matchPredictionsEnabled: _matchPredictionsEnabled,
+      scoutsSeeOwnAccuracy: _scoutsSeeOwnAccuracy,
+      showScoutDeviceStatus: _showScoutDeviceStatus,
       dataPublic: _dataPublic,
       dataPublicIncludeNotes: _dataPublicIncludeNotes,
       registrationLocked: _registrationLocked,
@@ -4419,6 +4431,30 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
                 onChanged: (val) => setState(() => _matchPredictionsEnabled = val ?? false),
+              ),
+              CheckboxListTile(
+                title: Text(context.tr('config.scouts_see_own_accuracy', 'Scouts can see their own accuracy'), style: TextStyle(color: primaryTextColor, fontSize: 13, fontWeight: FontWeight.w600)),
+                subtitle: Text(
+                  context.tr('config.scouts_see_own_accuracy_hint', "Shows each scout how close their counts are to official scores on My Stats."),
+                  style: TextStyle(color: secondaryTextColor, fontSize: 11),
+                ),
+                value: _scoutsSeeOwnAccuracy ?? true,
+                activeColor: ObsidianUITheme.primaryAccent,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                onChanged: (val) => setState(() => _scoutsSeeOwnAccuracy = val ?? true),
+              ),
+              CheckboxListTile(
+                title: Text(context.tr('config.show_device_status', 'Show scout device battery and storage'), style: TextStyle(color: primaryTextColor, fontSize: 13, fontWeight: FontWeight.w600)),
+                subtitle: Text(
+                  context.tr('config.show_device_status_hint', "Scouts' devices report battery, storage and unsent entries. Admins see it on Assignments."),
+                  style: TextStyle(color: secondaryTextColor, fontSize: 11),
+                ),
+                value: _showScoutDeviceStatus ?? false,
+                activeColor: ObsidianUITheme.primaryAccent,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                onChanged: (val) => setState(() => _showScoutDeviceStatus = val ?? false),
               ),
               CheckboxListTile(
                 title: Text(context.tr('config.make_data_public', 'Make data publicly available'), style: TextStyle(color: primaryTextColor, fontSize: 13, fontWeight: FontWeight.w600)),

@@ -746,22 +746,33 @@ class _ScoutAssignmentsScreenState extends State<ScoutAssignmentsScreen>
 
     final matching = _index.getMatchSlot(match, teamNum);
 
-    final isConflict = matching.length > 1;
-    final isAssigned = matching.length == 1;
+    // #28: two scouts on purpose shows both names and how many have finished, not a conflict.
+    final plannedDouble = _AssignmentIndex.isPlannedDouble(matching);
+    final isConflict = matching.length > 1 && !plannedDouble;
+    final isAssigned = matching.length == 1 || plannedDouble;
     final asgn = isAssigned ? matching.first : null;
-    final isDone = asgn?.status == 'COMPLETED';
+    final doneCount = matching.where((a) => a.status == 'COMPLETED').length;
+    final isDone = plannedDouble ? doneCount == 2 : asgn?.status == 'COMPLETED';
+    final missingSecond = !plannedDouble && asgn != null && asgn.doubleScout;
 
-    final scouterName = asgn?.assignedUserDisplayName ??
-        asgn?.assignedUsername ??
-        (isConflict ? '${matching.length} Scouts (Fix)' : '+ Assign');
+    String nameOf(ScoutingAssignment a) => a.assignedUserDisplayName ?? a.assignedUsername;
+    final scouterName = plannedDouble
+        ? '${matching.map(nameOf).join(' + ')} ($doneCount/2)'
+        : asgn != null
+            ? (missingSecond ? '${nameOf(asgn)} (${isDone ? 1 : 0}/2)' : nameOf(asgn))
+            : (isConflict ? '${matching.length} Scouts (Fix)' : '+ Assign');
 
     final slotKey = 'MATCH:${match.matchKey}:$teamNum';
     final slotTooltip = isConflict
         ? (_index.getSlotConflictTooltip(slotKey) ??
             'Conflict: Multiple scouts assigned to Team #$teamNum in ${match.shortLabel}.\nClick to resolve.')
-        : (isAssigned
-            ? 'Team #$teamNum: Assigned to @$scouterName (Status: ${asgn?.status ?? "PENDING"})\nClick to edit'
-            : 'Team #$teamNum: Unassigned in ${match.shortLabel}\nClick to assign');
+        : plannedDouble
+            ? context.tr('assignments.double_scout_tip', 'Planned double-scout: two scouts on this robot')
+            : missingSecond
+                ? context.tr('assignments.double_scout_missing', 'Marked for double-scouting; the second scout is missing')
+                : (isAssigned
+                    ? 'Team #$teamNum: Assigned to @$scouterName (Status: ${asgn?.status ?? "PENDING"})\nClick to edit'
+                    : 'Team #$teamNum: Unassigned in ${match.shortLabel}\nClick to assign');
 
     final color = isConflict
         ? ObsidianUITheme.errorRed
@@ -804,6 +815,10 @@ class _ScoutAssignmentsScreenState extends State<ScoutAssignmentsScreen>
                   children: [
                     if (isConflict) ...[
                       const Icon(Icons.warning_amber_rounded, size: 12, color: ObsidianUITheme.errorRed),
+                      const SizedBox(width: 3),
+                    ],
+                    if (plannedDouble || missingSecond) ...[
+                      Icon(plannedDouble ? Icons.group_rounded : Icons.group_add_rounded, size: 12, color: color),
                       const SizedBox(width: 3),
                     ],
                     Text(
@@ -1204,7 +1219,11 @@ class _ScoutAssignmentsScreenState extends State<ScoutAssignmentsScreen>
   // ==========================================
   List<Widget> _buildAssignmentsListSlivers() {
     final filtered = _assignments.where((a) {
-      if (_filterType.isNotEmpty && a.assignmentType != _filterType) return false;
+      if (_filterType == 'DOUBLE') {
+        if (_index.doubleScoutPartner(a) == null && !_index.needsSecondScout(a)) return false;
+      } else if (_filterType.isNotEmpty && a.assignmentType != _filterType) {
+        return false;
+      }
       if (_filterScouter.isNotEmpty && a.assignedUserId != _filterScouter) return false;
       if (_filterStatus.isNotEmpty && a.status != _filterStatus) return false;
       if (_filterSearch.isNotEmpty) {
@@ -1244,11 +1263,12 @@ class _ScoutAssignmentsScreenState extends State<ScoutAssignmentsScreen>
                           child: DropdownButtonFormField<String>(
                             initialValue: _filterType.isEmpty ? null : _filterType,
                             decoration: const InputDecoration(isDense: true, labelText: 'Type'),
-                            items: const [
-                              DropdownMenuItem(value: '', child: Text('All Types')),
-                              DropdownMenuItem(value: 'MATCH', child: Text('Match')),
-                              DropdownMenuItem(value: 'PIT', child: Text('Pit')),
-                              DropdownMenuItem(value: 'QUALITATIVE', child: Text('Qualitative')),
+                            items: [
+                              const DropdownMenuItem(value: '', child: Text('All Types')),
+                              const DropdownMenuItem(value: 'MATCH', child: Text('Match')),
+                              const DropdownMenuItem(value: 'PIT', child: Text('Pit')),
+                              const DropdownMenuItem(value: 'QUALITATIVE', child: Text('Qualitative')),
+                              DropdownMenuItem(value: 'DOUBLE', child: Text(context.tr('assignments.filter_double', 'Double-scouted'))),
                             ],
                             onChanged: (val) => setState(() => _filterType = val ?? ''),
                           ),
@@ -1325,6 +1345,10 @@ class _ScoutAssignmentsScreenState extends State<ScoutAssignmentsScreen>
         : (a.status == 'IN_PROGRESS' ? ObsidianUITheme.defaultPrimaryAccent : ObsidianUITheme.warningOrange);
 
     final isConflict = _index.conflictIdsToDelete.contains(a.id);
+    final dsPartner = _index.doubleScoutPartner(a);
+    final dsMissing = dsPartner == null && _index.needsSecondScout(a);
+    final dsDone = dsPartner == null ? 0 : [a, dsPartner].where((x) => x.status == 'COMPLETED').length;
+    const dsBlue = Color(0xFF3B82F6);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -1381,9 +1405,41 @@ class _ScoutAssignmentsScreenState extends State<ScoutAssignmentsScreen>
             ),
           ],
         ),
-        subtitle: Text(
-          'Scouter: ${a.assignedUserDisplayName ?? a.assignedUsername}${a.notes != null ? " • Note: ${a.notes}" : ""}',
-          style: TextStyle(fontSize: 11, color: ObsidianUITheme.getSecondaryTextColor(context)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Scouter: ${a.assignedUserDisplayName ?? a.assignedUsername}${a.notes != null ? " • Note: ${a.notes}" : ""}',
+              style: TextStyle(fontSize: 11, color: ObsidianUITheme.getSecondaryTextColor(context)),
+            ),
+            if (dsPartner != null || dsMissing)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(dsPartner != null ? Icons.group_rounded : Icons.group_add_rounded,
+                        size: 13, color: dsPartner != null ? dsBlue : ObsidianUITheme.warningOrange),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        dsPartner != null
+                            ? context.tr('assignments.ds_with', 'Double-scout with @{name} ({done}/2)')
+                                .replaceAll('{name}', dsPartner.assignedUserDisplayName ?? dsPartner.assignedUsername)
+                                .replaceAll('{done}', '$dsDone')
+                            : context.tr('assignments.ds_needs_second', 'Double-scout: needs a 2nd scout'),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: dsPartner != null ? dsBlue : ObsidianUITheme.warningOrange,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1824,8 +1880,16 @@ class _ScoutAssignmentsScreenState extends State<ScoutAssignmentsScreen>
     int? defaultMatchNumber,
     int? defaultTeamNumber,
     String? defaultAlliance,
+    bool defaultDoubleScout = false,
   }) {
     _isModalOpen = true;
+    // Swap the open sheet for another one (the other scout of a double-scout, or a new second scout).
+    void reopen(VoidCallback open) {
+      Navigator.of(context).pop();
+      Future.delayed(const Duration(milliseconds: 250), () {
+        if (mounted) open();
+      });
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1845,8 +1909,17 @@ class _ScoutAssignmentsScreenState extends State<ScoutAssignmentsScreen>
         defaultMatchNumber: defaultMatchNumber,
         defaultTeamNumber: defaultTeamNumber,
         defaultAlliance: defaultAlliance,
+        defaultDoubleScout: defaultDoubleScout,
         existingAssignments: _assignments,
         pitGroups: _pitGroups,
+        onOpenOther: (other) => reopen(() => _openCreateEditModal(asgn: other)),
+        onAddSecond: (a) => reopen(() => _openCreateEditModal(
+              defaultType: 'MATCH',
+              defaultMatchKey: a.matchKey,
+              defaultMatchNumber: a.matchNumber,
+              defaultTeamNumber: a.targetTeamNumber,
+              defaultDoubleScout: true,
+            )),
         onSaved: () {
           _isModalOpen = false;
           _loadEventData();
@@ -2189,9 +2262,12 @@ class _CreateEditAssignmentBottomSheet extends StatefulWidget {
   final int? defaultMatchNumber;
   final int? defaultTeamNumber;
   final String? defaultAlliance;
+  final bool defaultDoubleScout;
   final List<ScoutingAssignment> existingAssignments;
   final List<PitScoutGroup> pitGroups;
   final VoidCallback onSaved;
+  final void Function(ScoutingAssignment other)? onOpenOther;
+  final void Function(ScoutingAssignment current)? onAddSecond;
 
   const _CreateEditAssignmentBottomSheet({
     required this.apiService,
@@ -2205,9 +2281,12 @@ class _CreateEditAssignmentBottomSheet extends StatefulWidget {
     this.defaultMatchNumber,
     this.defaultTeamNumber,
     this.defaultAlliance,
+    this.defaultDoubleScout = false,
     required this.existingAssignments,
     this.pitGroups = const [],
     required this.onSaved,
+    this.onOpenOther,
+    this.onAddSecond,
   });
 
   @override
@@ -2227,6 +2306,21 @@ class _CreateEditAssignmentBottomSheetState
   final TextEditingController _notesController = TextEditingController();
   bool _isSaving = false;
   String? _selectedGroupId; // pit only: send a whole group instead of one scouter
+  bool _doubleScout = false; // #28: two scouts on this robot
+  bool _wasDouble = false;   // it was a double-scout when the sheet opened
+
+  MatchModel? get _selectedMatch => widget.matches.where((m) => m.matchKey == _selectedMatchKey).firstOrNull;
+
+  /// Other match assignments on the chosen robot in the chosen match.
+  List<ScoutingAssignment> get _slotOthers {
+    final match = _selectedMatch;
+    if (_type != 'MATCH' || match == null || _selectedTeamNumber == null) return const [];
+    return widget.existingAssignments
+        .where((a) => a.id != widget.assignment?.id && a.assignmentType == 'MATCH' && a.isForSlot(match, _selectedTeamNumber))
+        .toList();
+  }
+
+  String _nameOf(ScoutingAssignment a) => a.assignedUserDisplayName ?? a.assignedUsername;
 
   PitScoutGroup? get _selectedGroup =>
       widget.pitGroups.where((g) => g.id == _selectedGroupId).firstOrNull;
@@ -2246,6 +2340,14 @@ class _CreateEditAssignmentBottomSheetState
     _selectedUserId = a?.assignedUserId;
     _status = a?.status ?? 'PENDING';
     _notesController.text = a?.notes ?? '';
+    if (a == null) {
+      _doubleScout = widget.defaultDoubleScout;
+    } else if (a.assignmentType == 'MATCH') {
+      final others = _slotOthers;
+      _wasDouble = a.doubleScout ||
+          (others.length == 1 && _AssignmentIndex.isPlannedDouble([a, others.first]));
+      _doubleScout = _wasDouble;
+    }
 
     if (_type == 'QUALITATIVE') {
       if (a != null) {
@@ -2287,12 +2389,23 @@ class _CreateEditAssignmentBottomSheetState
   String? _checkConflictWarning() {
     final match = widget.matches.where((m) => m.matchKey == _selectedMatchKey).firstOrNull;
     if (_type == 'MATCH' && match != null && _selectedTeamNumber != null) {
-      final duplicate = widget.existingAssignments.where((a) {
-        if (a.id == widget.assignment?.id) return false;
-        return a.assignmentType == 'MATCH' && a.isForSlot(match, _selectedTeamNumber);
-      }).firstOrNull;
-      if (duplicate != null) {
-        return 'Warning: Team $_selectedTeamNumber is already assigned to @${duplicate.assignedUserDisplayName ?? duplicate.assignedUsername}!';
+      final others = _slotOthers;
+      if (others.length >= 2) {
+        return context
+            .tr('assignments.ds_full', 'Team {team} already has two scouts in this match ({names}). Remove one first.')
+            .replaceAll('{team}', '$_selectedTeamNumber')
+            .replaceAll('{names}', others.map((o) => '@${_nameOf(o)}').join(' + '));
+      }
+      if (others.length == 1) {
+        final other = others.first;
+        if (_selectedUserId != null && other.assignedUserId == _selectedUserId) {
+          return context
+              .tr('assignments.ds_same_scout', '@{name} is already scouting Team {team} in this match. Pick a different scout.')
+              .replaceAll('{name}', _nameOf(other))
+              .replaceAll('{team}', '$_selectedTeamNumber');
+        }
+        if (_doubleScout || other.doubleScout) return null; // planned: shown as info instead
+        return 'Warning: Team $_selectedTeamNumber is already assigned to @${_nameOf(other)}!';
       }
     } else if (_type == 'PIT' && _selectedTeamNumber != null) {
       final editingUnit = widget.assignment?.pitUnitKey;
@@ -2364,6 +2477,105 @@ class _CreateEditAssignmentBottomSheetState
       }
     }
     return null;
+  }
+
+  /// #28: the blue note for a planned second scout, or null.
+  String? _doubleScoutInfo() {
+    final others = _slotOthers;
+    if (others.length != 1) return null;
+    final other = others.first;
+    if (_selectedUserId != null && other.assignedUserId == _selectedUserId) return null;
+    if (!_doubleScout && !other.doubleScout) return null;
+    return context
+        .tr('assignments.ds_second', 'Second scout for Team {team}: @{name} scouts it too, and the two entries are compared afterwards.')
+        .replaceAll('{team}', '$_selectedTeamNumber')
+        .replaceAll('{name}', _nameOf(other));
+  }
+
+  /// A second scout on a robot that isn't a planned double yet: offer to make it one.
+  bool get _canOfferDouble {
+    final others = _slotOthers;
+    return others.length == 1 && !_doubleScout && !others.first.doubleScout &&
+        (_selectedUserId == null || others.first.assignedUserId != _selectedUserId);
+  }
+
+  /// The edited assignment still points at its own robot (so "other scout" means something).
+  bool get _editingOwnSlot {
+    final a = widget.assignment;
+    return a != null && a.assignmentType == 'MATCH' && _type == 'MATCH' &&
+        (a.matchKey ?? '').toLowerCase() == (_selectedMatchKey ?? '').toLowerCase() &&
+        a.targetTeamNumber == _selectedTeamNumber;
+  }
+
+  Widget _buildDoubleScoutSection() {
+    const blue = Color(0xFF3B82F6);
+    final others = _slotOthers;
+    final a = widget.assignment;
+    Widget? partnerRow;
+    if (_editingOwnSlot && others.length == 1 && widget.onOpenOther != null) {
+      final o = others.first;
+      final status = o.status == 'COMPLETED'
+          ? context.tr('assignments.ds_status_done', 'done')
+          : context.tr('assignments.ds_status_open', 'not done yet');
+      partnerRow = Row(
+        children: [
+          const Icon(Icons.group_rounded, size: 16, color: blue),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              context
+                  .tr('assignments.ds_partner', 'Other scout on Team {team}: @{name} ({status})')
+                  .replaceAll('{team}', '$_selectedTeamNumber')
+                  .replaceAll('{name}', _nameOf(o))
+                  .replaceAll('{status}', status),
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+          TextButton(
+            onPressed: () => widget.onOpenOther!(o),
+            child: Text(context.tr('assignments.ds_edit_partner', 'Edit other scout')),
+          ),
+        ],
+      );
+    } else if (_editingOwnSlot && others.isEmpty && a != null && widget.onAddSecond != null) {
+      partnerRow = Row(
+        children: [
+          const Icon(Icons.group_add_rounded, size: 16, color: blue),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              (_doubleScout
+                      ? context.tr('assignments.ds_partner_missing', 'No second scout on Team {team} yet.')
+                      : context.tr('assignments.ds_partner_none', 'Only one scout on Team {team}.'))
+                  .replaceAll('{team}', '$_selectedTeamNumber'),
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+          TextButton(
+            onPressed: () => widget.onAddSecond!(a),
+            child: Text(context.tr('assignments.ds_add_second', 'Add a second scout')),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CheckboxListTile(
+          value: _doubleScout || (others.length == 1 && others.first.doubleScout),
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text(
+            context.tr('assignments.ds_checkbox', 'Double-scout this robot (two scouts, entries compared afterwards)'),
+            style: const TextStyle(fontSize: 13),
+          ),
+          onChanged: (v) => setState(() => _doubleScout = v ?? false),
+        ),
+        if (partnerRow != null) partnerRow,
+        const SizedBox(height: 6),
+      ],
+    );
   }
 
   /// Assigning a group (or editing a grouped row) replaces that whole unit on the pit team.
@@ -2489,6 +2701,14 @@ class _CreateEditAssignmentBottomSheetState
         );
       } else if (widget.assignment != null) {
         // Edit
+        final partnerFlagged = _slotOthers.where((o) => o.doubleScout).toList();
+        final effectiveDouble = _doubleScout || partnerFlagged.isNotEmpty;
+        // #28: unticking a double-scout clears the flag on both halves, so the slot shows as two scouts to sort out.
+        if (_type == 'MATCH' && _wasDouble && !_doubleScout) {
+          for (final o in partnerFlagged) {
+            await widget.apiService.updateAssignment(o.id, UpdateAssignmentRequest(doubleScout: false));
+          }
+        }
         await widget.apiService.updateAssignment(
           widget.assignment!.id,
           UpdateAssignmentRequest(
@@ -2501,6 +2721,7 @@ class _CreateEditAssignmentBottomSheetState
                 : _selectedAlliance,
             status: _status,
             notes: _notesController.text.trim().isNotEmpty ? _notesController.text.trim() : null,
+            doubleScout: _type == 'MATCH' ? (_wasDouble && !_doubleScout ? false : effectiveDouble) : null,
           ),
         );
       } else {
@@ -2520,6 +2741,7 @@ class _CreateEditAssignmentBottomSheetState
                 ? (_qualScope == 'red' ? 'RED' : (_qualScope == 'blue' ? 'BLUE' : null))
                 : _selectedAlliance,
             notes: _notesController.text.trim().isNotEmpty ? _notesController.text.trim() : null,
+            doubleScout: _type == 'MATCH' && (_doubleScout || _slotOthers.any((o) => o.doubleScout)),
           ),
         );
       }
@@ -2614,14 +2836,23 @@ class _CreateEditAssignmentBottomSheetState
                 ),
                 items: (teamsInMatch.isNotEmpty ? teamsInMatch : widget.teams.map((t) => t.teamNumber)).map((tNum) {
                   final teamObj = widget.teams.where((t) => t.teamNumber == tNum).firstOrNull;
+                  final match = _selectedMatch;
+                  final taken = match == null
+                      ? const <ScoutingAssignment>[]
+                      : widget.existingAssignments
+                          .where((a) => a.id != widget.assignment?.id && a.assignmentType == 'MATCH' && a.isForSlot(match, tNum))
+                          .toList();
+                  final who = taken.isEmpty ? '' : ' - ${taken.map((a) => '@${_nameOf(a)}').join(' + ')}';
                   return DropdownMenuItem(
                     value: tNum,
-                    child: Text('#$tNum ${teamObj?.nickname != null ? "(${teamObj!.nickname})" : ""}'),
+                    child: Text('#$tNum ${teamObj?.nickname != null ? "(${teamObj!.nickname})" : ""}$who',
+                        overflow: TextOverflow.ellipsis),
                   );
                 }).toList(),
                 onChanged: (val) => setState(() => _selectedTeamNumber = val),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 4),
+              _buildDoubleScoutSection(),
             ],
 
             // PIT SCOUTING FIELDS
@@ -2734,6 +2965,29 @@ class _CreateEditAssignmentBottomSheetState
               controller: _notesController,
               decoration: const InputDecoration(labelText: 'Notes (optional)', isDense: true),
             ),
+            if (_type == 'MATCH' && _doubleScoutInfo() != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF3B82F6).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFF3B82F6)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.group_rounded, size: 16, color: Color(0xFF3B82F6)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _doubleScoutInfo()!,
+                        style: const TextStyle(color: Color(0xFF3B82F6), fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (conflictWarning != null) ...[
               const SizedBox(height: 12),
               Container(
@@ -2753,6 +3007,11 @@ class _CreateEditAssignmentBottomSheetState
                         style: const TextStyle(color: ObsidianUITheme.errorRed, fontSize: 11, fontWeight: FontWeight.bold),
                       ),
                     ),
+                    if (_type == 'MATCH' && _canOfferDouble)
+                      TextButton(
+                        onPressed: () => setState(() => _doubleScout = true),
+                        child: Text(context.tr('assignments.ds_make_double', 'Make it a double-scout')),
+                      ),
                   ],
                 ),
               ),
@@ -4139,7 +4398,9 @@ class _AssignmentIndex {
     for (final entry in rawSlotGroups.entries) {
       final list = entry.value;
       final isPit = entry.key.startsWith('PIT:');
-      if (isPit ? groupPitUnits(list).length > 1 : list.length > 1) {
+      // A planned double-scout pair (#28) is two different scouts with the flag; not a duplicate.
+      final plannedDouble = isPlannedDouble(list);
+      if (!plannedDouble && (isPit ? groupPitUnits(list).length > 1 : list.length > 1)) {
         final sorted = List<ScoutingAssignment>.from(list)..sort((x, y) {
           int score(ScoutingAssignment a) =>
               a.status == 'COMPLETED' ? 3 : (a.status == 'IN_PROGRESS' ? 2 : 1);
@@ -4312,6 +4573,32 @@ class _AssignmentIndex {
     final key = '${match.matchKey.toLowerCase()}_$teamNumber';
     return matchSlotMap[key] ?? const [];
   }
+
+  /// Every match assignment's robot-match slot, by assignment id.
+  late final Map<String, List<ScoutingAssignment>> _matchSlotById = {
+    for (final list in matchSlotMap.values)
+      for (final a in list) a.id: list,
+  };
+
+  /// #28: two different scouts on one robot-match with the double-scout flag; planned, not a conflict.
+  static bool isPlannedDouble(List<ScoutingAssignment> list) =>
+      list.length == 2 &&
+      list.every((a) => a.assignmentType == 'MATCH') &&
+      list.any((a) => a.doubleScout) &&
+      list[0].assignedUserId != list[1].assignedUserId;
+
+  List<ScoutingAssignment> matchSlotOf(ScoutingAssignment a) => _matchSlotById[a.id] ?? const [];
+
+  /// #28: the other half of a planned double-scout, or null.
+  ScoutingAssignment? doubleScoutPartner(ScoutingAssignment a) {
+    final slot = matchSlotOf(a);
+    if (!isPlannedDouble(slot)) return null;
+    return slot.where((x) => x.id != a.id).firstOrNull;
+  }
+
+  /// #28: marked for double-scouting, but the second scout hasn't been added.
+  bool needsSecondScout(ScoutingAssignment a) =>
+      a.assignmentType == 'MATCH' && a.doubleScout && matchSlotOf(a).length == 1;
 
   List<ScoutingAssignment> getQualAlliance(MatchModel match, String alliance) {
     final key = '${match.matchKey.toLowerCase()}_${alliance.toUpperCase()}';

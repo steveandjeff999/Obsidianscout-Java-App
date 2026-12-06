@@ -625,6 +625,7 @@ const List<String> bypassPages = [
   'tutorials',
   'assistant',
   'public-data',
+  'my-stats',
 ];
 
 class UserModel {
@@ -1097,6 +1098,12 @@ class AppSettingsModel {
   /// omitted on save so the server keeps its value.
   final bool? matchPredictionsEnabled;
 
+  /// Scouts see their own accuracy on My Stats (#14). Null when the server didn't report it; omitted on save.
+  final bool? scoutsSeeOwnAccuracy;
+
+  /// Scouts' devices report battery and storage to admins (#76). Null when the server didn't report it; omitted on save.
+  final bool? showScoutDeviceStatus;
+
   /// Anyone can browse and analyze the team's data on the web Public Data page. Null when the server
   /// didn't report it; omitted on save so the server keeps its value.
   final bool? dataPublic;
@@ -1136,6 +1143,8 @@ class AppSettingsModel {
     this.timezone = 'America/New_York',
     this.chatEnabled = true,
     this.matchPredictionsEnabled,
+    this.scoutsSeeOwnAccuracy,
+    this.showScoutDeviceStatus,
     this.dataPublic,
     this.dataPublicIncludeNotes,
     this.registrationLocked = false,
@@ -1272,6 +1281,18 @@ class AppSettingsModel {
         if (raw is bool) return raw;
         return parseBool(raw);
       }(),
+      scoutsSeeOwnAccuracy: () {
+        final raw = settingsMap['scoutsSeeOwnAccuracy'] ?? json['scoutsSeeOwnAccuracy'];
+        if (raw == null) return null;
+        if (raw is bool) return raw;
+        return parseBool(raw);
+      }(),
+      showScoutDeviceStatus: () {
+        final raw = settingsMap['showScoutDeviceStatus'] ?? json['showScoutDeviceStatus'];
+        if (raw == null) return null;
+        if (raw is bool) return raw;
+        return parseBool(raw);
+      }(),
       dataPublic: () {
         final raw = settingsMap['dataPublic'] ?? json['dataPublic'];
         if (raw == null) return null;
@@ -1335,6 +1356,8 @@ class AppSettingsModel {
       'chatEnabled': chatEnabled,
       if (matchPredictionsEnabled != null)
         'matchPredictionsEnabled': matchPredictionsEnabled,
+      if (scoutsSeeOwnAccuracy != null) 'scoutsSeeOwnAccuracy': scoutsSeeOwnAccuracy,
+      if (showScoutDeviceStatus != null) 'showScoutDeviceStatus': showScoutDeviceStatus,
       if (dataPublic != null) 'dataPublic': dataPublic,
       if (dataPublicIncludeNotes != null)
         'dataPublicIncludeNotes': dataPublicIncludeNotes,
@@ -1367,6 +1390,8 @@ class AppSettingsModel {
     String? timezone,
     bool? chatEnabled,
     bool? matchPredictionsEnabled,
+    bool? scoutsSeeOwnAccuracy,
+    bool? showScoutDeviceStatus,
     bool? dataPublic,
     bool? dataPublicIncludeNotes,
     bool? registrationLocked,
@@ -1397,6 +1422,8 @@ class AppSettingsModel {
       chatEnabled: chatEnabled ?? this.chatEnabled,
       matchPredictionsEnabled:
           matchPredictionsEnabled ?? this.matchPredictionsEnabled,
+      scoutsSeeOwnAccuracy: scoutsSeeOwnAccuracy ?? this.scoutsSeeOwnAccuracy,
+      showScoutDeviceStatus: showScoutDeviceStatus ?? this.showScoutDeviceStatus,
       dataPublic: dataPublic ?? this.dataPublic,
       dataPublicIncludeNotes:
           dataPublicIncludeNotes ?? this.dataPublicIncludeNotes,

@@ -12,6 +12,8 @@ import '../widgets/obsidian_glass_card.dart';
 import '../widgets/obsidian_image_preview_card.dart';
 import '../widgets/obsidian_chart_interactive_wrapper.dart';
 import '../widgets/team_season_section.dart';
+import '../widgets/team_sos_card.dart';
+import '../widgets/team_photos_comments.dart';
 import '../services/photo_values.dart';
 
 class TeamDetailsScreen extends StatefulWidget {
@@ -73,7 +75,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this);
+    _tabController = TabController(length: 7, vsync: this);
     _loadData();
   }
 
@@ -367,15 +369,17 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
                 labelColor: Colors.white,
                 unselectedLabelColor: secondaryTextColor,
                 labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.0),
-                // Five tabs don't fit a phone's width, so they scroll there.
-                isScrollable: MediaQuery.sizeOf(context).width < 600,
-                tabAlignment: MediaQuery.sizeOf(context).width < 600 ? TabAlignment.start : null,
+                // Seven tabs don't fit a narrow window, so they scroll there.
+                isScrollable: MediaQuery.sizeOf(context).width < 900,
+                tabAlignment: MediaQuery.sizeOf(context).width < 900 ? TabAlignment.start : null,
                 tabs: [
                   Tab(icon: const Icon(Icons.analytics_rounded, size: 18), text: context.tr('team_details.analytics', 'Analytics')),
                   Tab(icon: const Icon(Icons.calendar_month_rounded, size: 18), text: context.tr('team_details.matches', 'Matches')),
                   Tab(icon: const Icon(Icons.build_circle_rounded, size: 18), text: context.tr('team_details.pit_profile', 'Pit Profile')),
                   Tab(icon: const Icon(Icons.receipt_long_rounded, size: 18), text: context.tr('team_details.records', 'Records')),
                   Tab(icon: const Icon(Icons.timeline_rounded, size: 18), text: context.tr('team_details.season', 'Season')),
+                  Tab(icon: const Icon(Icons.photo_library_rounded, size: 18), text: context.tr('team.photos', 'Photos')),
+                  Tab(icon: const Icon(Icons.forum_rounded, size: 18), text: context.tr('team.comments', 'Comments')),
                 ],
               ),
             ),
@@ -394,6 +398,17 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
                         _buildPitTab(context),
                         _buildRecordsTab(context),
                         TeamSeasonSection(apiService: widget.apiService, teamNumber: widget.team.teamNumber),
+                        TeamPhotoHistorySection(apiService: widget.apiService, teamNumber: widget.team.teamNumber),
+                        ListView(
+                          padding: const EdgeInsets.all(12),
+                          children: [
+                            PickCommentsSection(
+                              apiService: widget.apiService,
+                              teamNumber: widget.team.teamNumber,
+                              eventKey: widget.eventKey ?? widget.apiService.currentSettings?.eventKey,
+                            ),
+                          ],
+                        ),
                       ],
                     ),
             ),
@@ -1033,6 +1048,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
 
     return Column(
       children: [
+        TeamSosCard(apiService: widget.apiService, teamNumber: widget.team.teamNumber, eventKey: widget.eventKey),
         // Comp Level Filter Chips
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,

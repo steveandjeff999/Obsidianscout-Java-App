@@ -31,6 +31,8 @@ class ScoutingAssignment {
   final String? scoutGroup;
   /// Usernames of everyone in [scoutGroup] on this pit team, including the assignee.
   final List<String> scoutGroupMembers;
+  /// A planned second scout on this robot (#28); conflict checks leave the pair alone.
+  final bool doubleScout;
 
   bool get isGroupPit => assignmentType == 'PIT' && (scoutGroup?.trim().isNotEmpty ?? false);
 
@@ -253,6 +255,7 @@ class ScoutingAssignment {
     this.reminderMinutesBefore,
     this.scoutGroup,
     this.scoutGroupMembers = const [],
+    this.doubleScout = false,
   });
 
   /// Pit rows sharing a scout group are one unit on that team, not duplicates.
@@ -328,6 +331,7 @@ class ScoutingAssignment {
       reminderMinutesBefore: (json['reminderMinutesBefore'] as num?)?.toInt(),
       scoutGroup: json['scoutGroup']?.toString(),
       scoutGroupMembers: (json['scoutGroupMembers'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
+      doubleScout: json['doubleScout'] == true,
     );
   }
 
@@ -361,6 +365,7 @@ class ScoutingAssignment {
       'reminderMinutesBefore': reminderMinutesBefore,
       'scoutGroup': scoutGroup,
       'scoutGroupMembers': scoutGroupMembers,
+      'doubleScout': doubleScout,
     };
   }
 
@@ -393,6 +398,7 @@ class ScoutingAssignment {
     int? reminderMinutesBefore,
     String? scoutGroup,
     List<String>? scoutGroupMembers,
+    bool? doubleScout,
   }) {
     return ScoutingAssignment(
       id: id ?? this.id,
@@ -423,6 +429,7 @@ class ScoutingAssignment {
       reminderMinutesBefore: reminderMinutesBefore ?? this.reminderMinutesBefore,
       scoutGroup: scoutGroup ?? this.scoutGroup,
       scoutGroupMembers: scoutGroupMembers ?? this.scoutGroupMembers,
+      doubleScout: doubleScout ?? this.doubleScout,
     );
   }
 }
@@ -458,6 +465,8 @@ class CreateAssignmentRequest {
   final String? notes;
   final int? scheduledTime;
   final int? reminderMinutesBefore;
+  /// #28: a planned second scout on this robot (match assignments only).
+  final bool doubleScout;
 
   CreateAssignmentRequest({
     required this.assignedUserId,
@@ -471,6 +480,7 @@ class CreateAssignmentRequest {
     this.notes,
     this.scheduledTime,
     this.reminderMinutesBefore,
+    this.doubleScout = false,
   });
 
   Map<String, dynamic> toJson() {
@@ -479,6 +489,7 @@ class CreateAssignmentRequest {
       'assignmentType': assignmentType,
       'eventKey': eventKey,
     };
+    if (doubleScout) map['doubleScout'] = true;
     if (matchKey != null && matchKey!.isNotEmpty) map['matchKey'] = matchKey;
     if (matchNumber != null) map['matchNumber'] = matchNumber;
     if (compLevel != null && compLevel!.isNotEmpty) map['compLevel'] = compLevel;
@@ -564,6 +575,8 @@ class UpdateAssignmentRequest {
   final String? notes;
   final String? status;
   final int? reminderMinutesBefore;
+  /// #28: set or clear the double-scout flag; null leaves it alone.
+  final bool? doubleScout;
 
   UpdateAssignmentRequest({
     this.assignedUserId,
@@ -572,10 +585,12 @@ class UpdateAssignmentRequest {
     this.notes,
     this.status,
     this.reminderMinutesBefore,
+    this.doubleScout,
   });
 
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
+    if (doubleScout != null) map['doubleScout'] = doubleScout;
     if (assignedUserId != null) map['assignedUserId'] = assignedUserId;
     if (targetTeamNumber != null) map['targetTeamNumber'] = targetTeamNumber;
     if (allianceColor != null) map['allianceColor'] = allianceColor;

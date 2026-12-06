@@ -46,6 +46,8 @@ class _ProjectedRankingsScreenState extends State<ProjectedRankingsScreen> with 
   String _eventKey = '';
   int _simulations = 2000;
   Map<String, dynamic>? _data;
+  /// Strength of schedule (#21) by team number; empty when it couldn't load.
+  Map<int, Map<String, dynamic>> _sos = {};
   String? _error;
   int _requestId = 0;
 
@@ -85,9 +87,14 @@ class _ProjectedRankingsScreenState extends State<ProjectedRankingsScreen> with 
       'simulations': '$_simulations',
       if (fresh) 'seed': '${Random().nextInt(2147483647)}',
     }, cacheKey: 'cache_projected_rankings_$_eventKey');
+    final sosRes = await widget.apiService.requestJson('GET', '/api/matches/strength-of-schedule',
+        query: {'eventKey': _eventKey}, cacheKey: 'cache_sos_$_eventKey');
     if (!mounted || id != _requestId) return;
     if (isLiveRefreshing && !res.success) return;
     setState(() {
+      _sos = sosRes.success
+          ? {for (final t in jsonMaps(jsonMap(sosRes.data)['teams'])) if (jsonInt(t['teamNumber']) != null) jsonInt(t['teamNumber'])!: t}
+          : {};
       _loading = false;
       _data = res.success ? jsonMap(res.data) : null;
       _error = res.success ? null : (res.message ?? 'Request failed');
@@ -301,6 +308,7 @@ class _ProjectedRankingsScreenState extends State<ProjectedRankingsScreen> with 
                         (jsonDouble(t['expectedRankingScore']) ?? 0).toStringAsFixed(2)),
                     _mini(context, context.trArgs('projected.col.range', 'Likely Range'), range),
                     _mini(context, '#1', pct(t['probFirst'])),
+                    ..._sosMinis(context, jsonInt(t['teamNumber']), projected),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -327,6 +335,31 @@ class _ProjectedRankingsScreenState extends State<ProjectedRankingsScreen> with 
             ),
           );
         }),
+    ];
+  }
+
+  /// SOS, SOS left and luck for one row (#21): 0.50 is a normal schedule, higher is harder; luck is rank by strength
+  /// alone minus projected rank, so positive means the schedule is helping.
+  List<Widget> _sosMinis(BuildContext context, int? teamNumber, int projected) {
+    final s = teamNumber == null ? null : _sos[teamNumber];
+    if (s == null) return const [];
+    String fmt(dynamic part) {
+      final v = jsonDouble(jsonMap(part)['sos']);
+      return v == null ? '–' : v.toStringAsFixed(2);
+    }
+    final strengthRank = jsonInt(s['strengthRank']);
+    final luck = strengthRank == null ? null : strengthRank - projected;
+    return [
+      Tooltip(
+        message: context.trArgs('sos.tip_col', 'Strength of schedule: 0.50 is normal, higher is harder'),
+        child: _mini(context, context.trArgs('sos.col', 'SOS'), fmt(s['full'])),
+      ),
+      _mini(context, context.trArgs('sos.col_remaining', 'SOS Left'), fmt(s['remaining'])),
+      if (luck != null)
+        Tooltip(
+          message: context.trArgs('sos.tip_col_luck', 'Rank by strength alone minus projected rank. Positive means the schedule is helping.'),
+          child: _mini(context, context.trArgs('sos.col_luck', 'Luck'), luck > 0 ? '+$luck' : '$luck'),
+        ),
     ];
   }
 

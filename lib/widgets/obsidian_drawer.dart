@@ -1,3 +1,4 @@
+import 'pinned_reorder_sheet.dart';
 import 'package:flutter/material.dart';
 import '../theme/obsidian_tokens.dart';
 import '../l10n/app_localizations.dart';
@@ -37,7 +38,34 @@ class _ObsidianNavigationDrawerState extends State<ObsidianNavigationDrawer> {
   String _query = '';
 
   @override
+  void initState() {
+    super.initState();
+    widget.apiService.pinnedPagesNotifier.addListener(_onPinsChanged);
+    widget.apiService.loadPinnedPages();
+  }
+
+  void _onPinsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Long-press a page to pin it to the top of the menu (#17), or to unpin it.
+  Future<void> _togglePin(Map<String, dynamic> item) async {
+    final pageId = item['pageId'] as String?;
+    if (pageId == null || item['isAction'] == true) return;
+    final wasPinned = widget.apiService.isPagePinned(pageId);
+    final ok = await widget.apiService.togglePinnedPage(pageId);
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      content: Text(!ok
+          ? context.tr('pins.limit', 'You can pin up to 8 pages. Unpin one first.')
+          : (wasPinned ? context.tr('pins.unpinned', 'Unpinned') : context.tr('pins.pinned', 'Pinned to the top of the menu'))),
+      duration: const Duration(seconds: 2),
+    ));
+  }
+
+  @override
   void dispose() {
+    widget.apiService.pinnedPagesNotifier.removeListener(_onPinsChanged);
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -120,6 +148,13 @@ class _ObsidianNavigationDrawerState extends State<ObsidianNavigationDrawer> {
             'icon': Icons.assignment_ind_rounded,
             'labelKey': 'nav.my_assignments',
             'subKey': 'subtitle.my_assignments',
+          },
+          {
+            'pageId': 'my-stats',
+            'index': 59,
+            'icon': Icons.insights_rounded,
+            'labelKey': 'nav.my_stats',
+            'subKey': 'mystats.notice',
           },
           {
             'pageId': 'pit-scout',
@@ -551,6 +586,21 @@ class _ObsidianNavigationDrawerState extends State<ObsidianNavigationDrawer> {
             })
         .where((section) => (section['items'] as List).isNotEmpty)
         .toList();
+    // Pinned group (#17) at the top: copies of the user's pinned pages they can open, in their order.
+    if (!isSearching) {
+      final byId = <String, Map<String, dynamic>>{
+        for (final section in visibleSections)
+          for (final item in section['items'] as List<Map<String, dynamic>>)
+            if (item['isAction'] != true) item['pageId'] as String: item,
+      };
+      final pinned = apiService.pinnedPagesNotifier.value
+          .where(byId.containsKey)
+          .map((id) => {...byId[id]!, 'pinnedCopy': true})
+          .toList();
+      if (pinned.isNotEmpty) {
+        visibleSections.insert(0, {'titleKey': 'pins.section', 'items': pinned});
+      }
+    }
     final matches = visibleSections
         .expand((s) => s['items'] as List<Map<String, dynamic>>)
         .toList();
@@ -685,14 +735,29 @@ class _ObsidianNavigationDrawerState extends State<ObsidianNavigationDrawer> {
                       Padding(
                         padding: const EdgeInsets.only(
                             left: 12.0, bottom: 6.0, top: 4.0),
-                        child: Text(
-                          context.tr(titleKey),
-                          style: TextStyle(
-                            color: sectionLabelColor,
-                            fontSize: 12.0,
-                            fontWeight: FontWeight.w500,
-                            letterSpacing: 0,
-                          ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                context.tr(titleKey),
+                                style: TextStyle(
+                                  color: sectionLabelColor,
+                                  fontSize: 12.0,
+                                  fontWeight: FontWeight.w500,
+                                  letterSpacing: 0,
+                                ),
+                              ),
+                            ),
+                            // Reorder pinned pages (#17).
+                            if (titleKey == 'pins.section' && visibleItems.length > 1)
+                              IconButton(
+                                tooltip: context.tr('pins.reorder', 'Reorder pinned pages'),
+                                visualDensity: VisualDensity.compact,
+                                iconSize: 18,
+                                icon: Icon(Icons.swap_vert_rounded, color: sectionLabelColor),
+                                onPressed: () => showPinnedReorderSheet(context, widget.apiService, visibleItems),
+                              ),
+                          ],
                         ),
                       ),
                     ],
@@ -740,7 +805,7 @@ class _ObsidianNavigationDrawerState extends State<ObsidianNavigationDrawer> {
                               style: TextStyle(
                                   color: sectionLabelColor, fontSize: 11.0),
                             ),
-                            trailing: isSelected
+                            trailing: isSelected && item['pinnedCopy'] != true
                                 ? Container(
                                     width: 6,
                                     height: 6,
@@ -749,8 +814,11 @@ class _ObsidianNavigationDrawerState extends State<ObsidianNavigationDrawer> {
                                       color: primaryAccent,
                                     ),
                                   )
-                                : null,
+                                : (item['pinnedCopy'] == true
+                                    ? Icon(Icons.push_pin_rounded, size: 14, color: sectionLabelColor)
+                                    : null),
                             onTap: () => _openItem(item),
+                            onLongPress: () => _togglePin(item),
                           ),
                         ),
                       );

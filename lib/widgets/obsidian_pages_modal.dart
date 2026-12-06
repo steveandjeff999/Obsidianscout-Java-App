@@ -104,6 +104,15 @@ class ObsidianPagesModal extends StatelessWidget {
         'tag': 'Form',
         'color': ObsidianUITheme.defaultSecondaryAccent,
       },
+      {
+        'pageId': 'my-stats',
+        'index': 59,
+        'icon': Icons.insights_rounded,
+        'name': context.tr('nav.my_stats', 'My Stats'),
+        'desc': context.tr('mystats.short', 'Your entries, assignments and accuracy'),
+        'tag': 'Form',
+        'color': ObsidianUITheme.defaultSecondaryAccent,
+      },
       // Listed only while the team has match predictions on (ApiService.hasPageAccess).
       {
         'pageId': 'match-predictions',

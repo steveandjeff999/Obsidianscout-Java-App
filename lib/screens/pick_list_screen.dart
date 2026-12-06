@@ -12,6 +12,8 @@ import '../theme/obsidian_ui_theme.dart';
 import '../widgets/obsidian_glass_card.dart';
 import '../widgets/obsidian_feedback.dart';
 import '../services/live_refresh.dart';
+import '../widgets/team_photos_comments.dart';
+import '../widgets/obsidian_image_preview_card.dart';
 
 /// Ranked pick list for one event. The Do Not Pick list is the one Alliance Selection
 /// uses: the server keeps those teams out of the ranking and returns them separately.
@@ -49,6 +51,9 @@ class _PickListScreenState extends State<PickListScreen>
   List<int> _ranking = [];
   List<int> _dnp = [];
   Map<String, String> _notes = {};
+  /// #52 comments per team (count, latest text) and #69 newest robot photo per team.
+  Map<int, List<Map<String, dynamic>>> _comments = {};
+  Map<int, String> _latestPhotos = {};
   int _syncedAt = 0;
   Map<int, String> _pickedLabels = {};
 
@@ -126,6 +131,7 @@ class _PickListScreenState extends State<PickListScreen>
       widget.apiService.getPickList(eventKey),
       widget.apiService.getAllianceSelection(eventKey),
     ]);
+    unawaited(_loadExtras(eventKey));
     if (!mounted || eventKey != _selectedEventKey) return;
     // Don't let a poll overwrite edits that are still on their way to the server.
     if (!force && _pendingSaves > 0) return;
@@ -135,6 +141,32 @@ class _PickListScreenState extends State<PickListScreen>
     setState(() {
       if (board != null && (force || board.updatedAt > _syncedAt)) _applyBoard(board);
       if (selection != null) _pickedLabels = _parsePickedLabels(selection['selectionJson']?.toString() ?? '{}');
+    });
+  }
+
+  Future<void> _loadExtras(String eventKey) async {
+    final teams = _allTeams.map((t) => t.teamNumber).take(120).join(',');
+    final res = await Future.wait([
+      widget.apiService.requestJson('GET', '/api/pick-list/comments', query: {'eventKey': eventKey}),
+      if (teams.isNotEmpty) widget.apiService.requestJson('GET', '/api/teams/photos/latest', query: {'teams': teams}),
+    ]);
+    if (!mounted || eventKey != _selectedEventKey) return;
+    setState(() {
+      if (res[0].success) {
+        final byTeam = <int, List<Map<String, dynamic>>>{};
+        for (final c in (res[0].data is List ? res[0].data as List : const [])) {
+          if (c is Map && c['teamNumber'] is num) {
+            byTeam.putIfAbsent((c['teamNumber'] as num).toInt(), () => []).add(Map<String, dynamic>.from(c));
+          }
+        }
+        _comments = byTeam;
+      }
+      if (res.length > 1 && res[1].success && res[1].data is List) {
+        _latestPhotos = {
+          for (final p in res[1].data as List)
+            if (p is Map && p['teamNumber'] is num) (p['teamNumber'] as num).toInt(): p['src'].toString(),
+        };
+      }
     });
   }
 
@@ -779,7 +811,10 @@ class _PickListScreenState extends State<PickListScreen>
   }
 
   Widget _teamInfo(int teamNumber, {bool struck = false}) {
-    final note = _notes[teamNumber.toString()];
+    final comments = _comments[teamNumber] ?? const [];
+    // The old single note shows until the server has moved it into comments.
+    final note = comments.isNotEmpty ? comments.last['body']?.toString() : _notes[teamNumber.toString()];
+    final photo = _latestPhotos[teamNumber];
     final decoration = struck ? TextDecoration.lineThrough : null;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -788,6 +823,10 @@ class _PickListScreenState extends State<PickListScreen>
         children: [
           Row(
             children: [
+              if (photo != null) ...[
+                ObsidianImageThumbnail(imageSource: photo, size: 28, title: '$teamNumber'),
+                const SizedBox(width: 6),
+              ],
               Text(
                 '$teamNumber',
                 style: TextStyle(color: ObsidianUITheme.defaultPrimaryAccent, fontWeight: FontWeight.w900, fontSize: 14, decoration: decoration),
@@ -804,6 +843,21 @@ class _PickListScreenState extends State<PickListScreen>
                     fontSize: 13,
                     decoration: decoration,
                   ),
+                ),
+              ),
+              InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: () => PickCommentsSection.showSheet(context, widget.apiService, teamNumber, _selectedEventKey,
+                    onChanged: () => _selectedEventKey == null ? null : _loadExtras(_selectedEventKey!)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(comments.isEmpty ? Icons.add_comment_outlined : Icons.forum_rounded, size: 16, color: Colors.white54),
+                    if (comments.isNotEmpty) ...[
+                      const SizedBox(width: 2),
+                      Text('${comments.length}', style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
+                    ],
+                  ]),
                 ),
               ),
             ],

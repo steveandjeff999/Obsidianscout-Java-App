@@ -1,3 +1,4 @@
+import '../services/user_export_service.dart';
 import 'dart:async';
 import '../theme/obsidian_tokens.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import '../theme/obsidian_responsive.dart';
 import '../theme/obsidian_ui_theme.dart';
 import '../widgets/obsidian_glass_card.dart';
 import '../widgets/obsidian_user_avatar.dart';
+import '../widgets/ported_page_kit.dart' show confirmPortedAction;
 
 class UsersScreen extends StatefulWidget {
   final ApiService apiService;
@@ -638,6 +640,24 @@ class _UsersScreenState extends State<UsersScreen> {
         );
       },
     );
+  }
+
+  /// Export data (#87): starts a background export of everything the server holds about [user]; the download link
+  /// arrives as a notification. Recorded in the security log.
+  Future<void> _exportUser(UserModel user) async {
+    final ok = await confirmPortedAction(context,
+        title: context.tr('export.admin_button', 'Export data'),
+        message: context.tr('export.admin_confirm_lazy', 'Export all data for {name}? It is made in the background and you get a notification with the download link. This is recorded in the security log.').replaceAll('{name}', user.username));
+    if (!ok || !mounted) return;
+    try {
+      await UserExportService.start(widget.apiService, targetUserId: user.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.tr('export.started', "Making the export. You'll get a notification when it's ready."))));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    }
   }
 
   Future<void> _handleDeleteUser(UserModel user) async {
@@ -1473,6 +1493,11 @@ class _UsersScreenState extends State<UsersScreen> {
                             onPressed: () => _openEditModal(user),
                           ),
                           IconButton(
+                            icon: Icon(Icons.download_rounded, size: 18, color: ObsidianUITheme.primaryAccent),
+                            tooltip: context.tr('export.admin_button', 'Export data'),
+                            onPressed: () => _exportUser(user),
+                          ),
+                          IconButton(
                             icon: const Icon(Icons.delete_outline_rounded, size: 18, color: ObsidianUITheme.errorRed),
                             tooltip: 'Delete User',
                             onPressed: () => _handleDeleteUser(user),
@@ -1586,6 +1611,13 @@ class _UsersScreenState extends State<UsersScreen> {
                           icon: const Icon(Icons.delete_outline_rounded, size: 14),
                           label: Text(context.tr('users.delete', 'Delete')),
                           onPressed: () => _handleDeleteUser(user),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.download_rounded, size: 18),
+                          tooltip: context.tr('export.admin_button', 'Export data'),
+                          onPressed: () => _exportUser(user),
                         ),
                       ],
                     ),

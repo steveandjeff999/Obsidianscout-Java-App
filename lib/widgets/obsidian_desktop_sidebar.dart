@@ -1,3 +1,4 @@
+import 'pinned_reorder_sheet.dart';
 import 'package:flutter/material.dart';
 import '../theme/obsidian_tokens.dart';
 import '../l10n/app_localizations.dart';
@@ -51,6 +52,27 @@ class _ObsidianDesktopSidebarState extends State<ObsidianDesktopSidebar> {
     super.initState();
     _collapsed = widget.isCollapsed;
     widget.searchRequests?.addListener(_focusSearch);
+    widget.apiService.pinnedPagesNotifier.addListener(_onPinsChanged);
+    widget.apiService.loadPinnedPages();
+  }
+
+  void _onPinsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Right-click or long-press a page to pin it to the top of the sidebar (#17), or to unpin it.
+  Future<void> _togglePin(Map<String, dynamic> item) async {
+    final pageId = item['pageId'] as String?;
+    if (pageId == null || item['isAction'] == true) return;
+    final wasPinned = widget.apiService.isPagePinned(pageId);
+    final ok = await widget.apiService.togglePinnedPage(pageId);
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      content: Text(!ok
+          ? context.tr('pins.limit', 'You can pin up to 8 pages. Unpin one first.')
+          : (wasPinned ? context.tr('pins.unpinned', 'Unpinned') : context.tr('pins.pinned', 'Pinned to the top of the menu'))),
+      duration: const Duration(seconds: 2),
+    ));
   }
 
   @override
@@ -65,6 +87,7 @@ class _ObsidianDesktopSidebarState extends State<ObsidianDesktopSidebar> {
   @override
   void dispose() {
     widget.searchRequests?.removeListener(_focusSearch);
+    widget.apiService.pinnedPagesNotifier.removeListener(_onPinsChanged);
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -173,6 +196,13 @@ class _ObsidianDesktopSidebarState extends State<ObsidianDesktopSidebar> {
             'icon': Icons.assignment_ind_rounded,
             'labelKey': 'nav.my_assignments',
             'subKey': 'subtitle.my_assignments',
+          },
+          {
+            'pageId': 'my-stats',
+            'index': 59,
+            'icon': Icons.insights_rounded,
+            'labelKey': 'nav.my_stats',
+            'subKey': 'mystats.notice',
           },
           {
             'pageId': 'pit-scout',
@@ -607,6 +637,21 @@ class _ObsidianDesktopSidebarState extends State<ObsidianDesktopSidebar> {
             })
         .where((section) => (section['items'] as List).isNotEmpty)
         .toList();
+    // Pinned group (#17) at the top: copies of the user's pinned pages they can open, in their order.
+    if (!isSearching) {
+      final byId = <String, Map<String, dynamic>>{
+        for (final section in visibleSections)
+          for (final item in section['items'] as List<Map<String, dynamic>>)
+            if (item['isAction'] != true) item['pageId'] as String: item,
+      };
+      final pinned = widget.apiService.pinnedPagesNotifier.value
+          .where(byId.containsKey)
+          .map((id) => {...byId[id]!, 'pinnedCopy': true})
+          .toList();
+      if (pinned.isNotEmpty) {
+        visibleSections.insert(0, {'titleKey': 'pins.section', 'items': pinned});
+      }
+    }
     _matches = isSearching
         ? visibleSections
             .expand((s) => s['items'] as List<Map<String, dynamic>>)
@@ -821,14 +866,29 @@ class _ObsidianDesktopSidebarState extends State<ObsidianDesktopSidebar> {
                       Padding(
                         padding: const EdgeInsets.only(
                             left: 12.0, top: 18.0, bottom: 6.0),
-                        child: Text(
-                          context.tr(titleKey),
-                          style: TextStyle(
-                            color: sectionLabelColor,
-                            fontSize: 12.0,
-                            fontWeight: FontWeight.w500,
-                            letterSpacing: 0,
-                          ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                context.tr(titleKey),
+                                style: TextStyle(
+                                  color: sectionLabelColor,
+                                  fontSize: 12.0,
+                                  fontWeight: FontWeight.w500,
+                                  letterSpacing: 0,
+                                ),
+                              ),
+                            ),
+                            // Reorder pinned pages (#17).
+                            if (titleKey == 'pins.section' && visibleItems.length > 1)
+                              IconButton(
+                                tooltip: context.tr('pins.reorder', 'Reorder pinned pages'),
+                                visualDensity: VisualDensity.compact,
+                                iconSize: 16,
+                                icon: Icon(Icons.swap_vert_rounded, color: sectionLabelColor),
+                                onPressed: () => showPinnedReorderSheet(context, widget.apiService, visibleItems),
+                              ),
+                          ],
                         ),
                       )
                     else if (titleKey != null && _collapsed)
@@ -908,6 +968,8 @@ class _ObsidianDesktopSidebarState extends State<ObsidianDesktopSidebar> {
                           borderRadius: BorderRadius.circular(itemRadius),
                           child: InkWell(
                             onTap: () => _openItem(item),
+                            onLongPress: () => _togglePin(item),
+                            onSecondaryTap: () => _togglePin(item),
                             borderRadius: BorderRadius.circular(itemRadius),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
@@ -936,6 +998,8 @@ class _ObsidianDesktopSidebarState extends State<ObsidianDesktopSidebar> {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
+                                  if (item['pinnedCopy'] == true)
+                                    Icon(Icons.push_pin_rounded, size: 13, color: sectionLabelColor),
                                 ],
                               ),
                             ),

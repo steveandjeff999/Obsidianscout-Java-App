@@ -8,6 +8,7 @@ import '../services/api_service.dart';
 import '../theme/obsidian_ui_theme.dart';
 import '../theme/obsidian_responsive.dart';
 import '../widgets/obsidian_glass_card.dart';
+import 'event_compare_screen.dart';
 
 class EventsScreen extends StatefulWidget {
   final ApiService apiService;
@@ -558,6 +559,21 @@ class _EventsScreenState extends State<EventsScreen> {
                                   ),
                                 ),
                               ],
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  side: BorderSide(color: borderColor),
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                                  builder: (_) => EventCompareScreen(apiService: widget.apiService, events: _events),
+                                )),
+                                icon: Icon(Icons.compare_arrows_rounded, color: primaryTextColor, size: 18),
+                                label: Text(
+                                  context.tr('compare_events.title', 'Compare events'),
+                                  style: TextStyle(color: primaryTextColor, fontWeight: FontWeight.bold),
+                                ),
+                              ),
                               SizedBox(
                                 width: 280,
                                 child: TextField(

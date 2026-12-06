@@ -1,3 +1,4 @@
+import 'schedule_import_screen.dart';
 import 'package:flutter/material.dart';
 import '../widgets/obsidian_page_header.dart';
 import '../theme/alliance_labels.dart';
@@ -204,6 +205,19 @@ class _MatchListScreenState extends State<MatchListScreen> with LiveRefresh<Matc
             title: context.tr('nav.matches'),
             description: '${filtered.length} / ${_matches.length} ${context.tr("dashboard.matches")}',
             actions: [
+              if (widget.apiService.isAdmin)
+                IconButton(
+                  icon: Icon(Icons.upload_file_rounded, color: ObsidianUITheme.getPrimaryAccent(context)),
+                  tooltip: context.tr('import.button', 'Import schedule'),
+                  onPressed: () async {
+                    final eventKey = widget.apiService.currentSettings?.eventKey ?? await widget.apiService.fetchCurrentEventKey();
+                    if (!context.mounted || eventKey == null || eventKey.isEmpty) return;
+                    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                      builder: (_) => ScheduleImportScreen(apiService: widget.apiService, eventKey: eventKey),
+                    ));
+                    if (saved == true) _loadMatches();
+                  },
+                ),
               IconButton(
                 icon: Icon(Icons.refresh_rounded, color: ObsidianUITheme.getPrimaryAccent(context)),
                 tooltip: context.tr('dashboard.quick_sync'),

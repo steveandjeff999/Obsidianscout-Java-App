@@ -59,6 +59,7 @@ import '../screens/docs_screen.dart';
 import '../screens/tutorials_screen.dart';
 import '../screens/public_data_screen.dart';
 import '../screens/assistant_screen.dart';
+import '../screens/my_stats_screen.dart';
 
 class MatchScoutParams {
   final String? matchKey;
@@ -105,7 +106,7 @@ class ShellScreenRegistry {
   ShellScreenRegistry._();
 
   /// Total number of shell screens (indices 0 to [screenCount] - 1).
-  static const int screenCount = 59;
+  static const int screenCount = 60;
 
   static const List<String> titleKeys = [
     'nav.dashboard',
@@ -167,6 +168,7 @@ class ShellScreenRegistry {
     'nav.tutorials',
     'nav.public_data',
     'nav.assistant',
+    'nav.my_stats',
   ];
 
   static const List<String> subtitleKeys = [
@@ -229,6 +231,7 @@ class ShellScreenRegistry {
     'subtitle.tutorials',
     'subtitle.public_data',
     'subtitle.assistant',
+    'mystats.notice',
   ];
 
   static String getTitleKey(int index) {
@@ -365,6 +368,8 @@ class ShellScreenRegistry {
         return 'public-data';
       case 58:
         return 'assistant';
+      case 59:
+        return 'my-stats';
       default:
         return 'dashboard';
     }
@@ -631,6 +636,8 @@ class ShellScreenRegistry {
         return context.tr('nav.public_data', 'Public Data');
       case 58:
         return context.tr('nav.assistant', 'Assistant');
+      case 59:
+        return context.tr('nav.my_stats', 'My Stats');
       default:
         return 'Dashboard';
     }
@@ -1093,6 +1100,12 @@ class ShellScreenRegistry {
         return AssistantScreen(
           apiService: apiService,
           isVisible: isTabActive && currentIndex == 58,
+          isBarsVisible: isBarsVisible,
+        );
+      case 59:
+        return MyStatsScreen(
+          apiService: apiService,
+          isVisible: isTabActive && currentIndex == 59,
           isBarsVisible: isBarsVisible,
         );
       default:

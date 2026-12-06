@@ -1,3 +1,5 @@
+import '../widgets/user_export_card.dart';
+import 'season_rollover_screen.dart';
 import '../widgets/event_readiness_card.dart';
 import 'package:flutter/material.dart';
 import '../widgets/obsidian_page_header.dart';
@@ -1367,6 +1369,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 16),
+
+          // Export my data (#87): made in the background; a notification says when it is ready.
+          UserExportCard(apiService: widget.apiService),
+          const SizedBox(height: 16),
+
+          // Season rollover wizard (#98), admins only.
+          if (widget.apiService.isAdmin) ...[
+            ObsidianGlassCard(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.event_repeat_rounded, color: ObsidianUITheme.primaryAccent),
+                title: Text(context.tr('rollover.title', 'Start new season'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(context.tr('rollover.short', 'Switch seasons safely; undo for 7 days.')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SeasonRolloverScreen(apiService: widget.apiService))),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
 
           // Language Selector Card
           ObsidianGlassCard(

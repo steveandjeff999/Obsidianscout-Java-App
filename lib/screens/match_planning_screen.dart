@@ -1,3 +1,4 @@
+import '../widgets/defense_plan_button.dart';
 import 'dart:async';
 import '../theme/obsidian_tokens.dart';
 import 'dart:io' show Platform;
@@ -948,6 +949,7 @@ class _MatchPlanningScreenState extends State<MatchPlanningScreen> {
                           SizedBox(width: 190, child: buildEventDropdown()),
                           const SizedBox(width: 8),
                           SizedBox(width: 170, child: buildMatchDropdown()),
+                          DefensePlanButton(apiService: widget.apiService, matchKey: _selectedMatch?.matchKey),
                         ],
                       );
                     } else {
@@ -977,12 +979,13 @@ class _MatchPlanningScreenState extends State<MatchPlanningScreen> {
                                 Expanded(child: buildEventDropdown()),
                                 const SizedBox(width: 8),
                                 Expanded(child: buildMatchDropdown()),
+                                DefensePlanButton(apiService: widget.apiService, matchKey: _selectedMatch?.matchKey),
                               ],
                             )
                           else ...[
                             buildEventDropdown(),
                             const SizedBox(height: 8),
-                            buildMatchDropdown(),
+                            Row(children: [Expanded(child: buildMatchDropdown()), DefensePlanButton(apiService: widget.apiService, matchKey: _selectedMatch?.matchKey)]),
                           ],
                         ],
                       );

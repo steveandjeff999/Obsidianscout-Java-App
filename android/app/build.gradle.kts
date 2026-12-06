@@ -95,4 +95,6 @@ dependencies {
     // Home-screen widgets (Glance) and their background refresh (WorkManager).
     implementation("androidx.glance:glance-appwidget:1.2.0")
     implementation("androidx.work:work-runtime-ktx:2.11.2")
+    // Wear OS relay (#49): sends the next-match summary to the watch app (android/wear).
+    implementation("com.google.android.gms:play-services-wearable:19.0.0")
 }
