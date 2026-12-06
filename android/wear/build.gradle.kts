@@ -20,8 +20,8 @@ android {
         applicationId = "com.obsidianscout.obsidianscout_app"
         minSdk = 30
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = (project.findProperty("wearVersionCode") as String?)?.toIntOrNull() ?: 1
+        versionName = (project.findProperty("wearVersionName") as String?) ?: "1.0"
     }
 
     compileOptions {
