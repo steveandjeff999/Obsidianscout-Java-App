@@ -78,20 +78,31 @@ class _ScheduleImportScreenState extends State<ScheduleImportScreen> {
     final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
     try {
       final result = await recognizer.processImage(InputImage.fromFilePath(image.path));
-      // Rebuild printed rows: ML Kit returns lines per block, so group all lines by their vertical position.
+      // Rebuild printed rows left-to-right following each row's slope so perspective tilt doesn't mix adjacent rows.
       final lines = <TextLine>[for (final b in result.blocks) ...b.lines];
-      lines.sort((a, b) => a.boundingBox.center.dy.compareTo(b.boundingBox.center.dy));
+      lines.sort((a, b) => a.boundingBox.left.compareTo(b.boundingBox.left));
       final rows = <List<TextLine>>[];
       for (final l in lines) {
-        if (rows.isNotEmpty) {
-          final ref = rows.last.first.boundingBox;
-          if ((l.boundingBox.center.dy - ref.center.dy).abs() < ref.height * 0.6) {
-            rows.last.add(l);
-            continue;
+        final cy = l.boundingBox.center.dy;
+        final h = l.boundingBox.height;
+        List<TextLine>? bestRow;
+        var bestDist = double.infinity;
+        for (final row in rows) {
+          final last = row.last.boundingBox;
+          final dist = (cy - last.center.dy).abs();
+          final maxH = last.height > h ? last.height : h;
+          if (dist < maxH * 0.75 && dist < bestDist) {
+            bestDist = dist;
+            bestRow = row;
           }
         }
-        rows.add([l]);
+        if (bestRow != null) {
+          bestRow.add(l);
+        } else {
+          rows.add([l]);
+        }
       }
+      rows.sort((a, b) => a.first.boundingBox.center.dy.compareTo(b.first.boundingBox.center.dy));
       final lowLines = <int>{};
       final text = [
         for (var i = 0; i < rows.length; i++)

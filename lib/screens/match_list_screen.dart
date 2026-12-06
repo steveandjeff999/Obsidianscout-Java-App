@@ -205,7 +205,7 @@ class _MatchListScreenState extends State<MatchListScreen> with LiveRefresh<Matc
             title: context.tr('nav.matches'),
             description: '${filtered.length} / ${_matches.length} ${context.tr("dashboard.matches")}',
             actions: [
-              if (widget.apiService.isAdmin)
+              if (widget.apiService.isAdmin && widget.apiService.hasFeature('schedule_import'))
                 IconButton(
                   icon: Icon(Icons.upload_file_rounded, color: ObsidianUITheme.getPrimaryAccent(context)),
                   tooltip: context.tr('import.button', 'Import schedule'),

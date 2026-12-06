@@ -1375,7 +1375,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 16),
 
           // Season rollover wizard (#98), admins only.
-          if (widget.apiService.isAdmin) ...[
+          if (widget.apiService.isAdmin && widget.apiService.hasFeature('season_rollover')) ...[
             ObsidianGlassCard(
               child: ListTile(
                 contentPadding: EdgeInsets.zero,

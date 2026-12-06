@@ -13,6 +13,7 @@ class DefensePlanButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!apiService.hasFeature('defense_plan')) return const SizedBox.shrink();
     return IconButton(
       tooltip: context.tr('defense.title', 'Defense'),
       icon: const Icon(Icons.shield_outlined),

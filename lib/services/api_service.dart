@@ -1402,6 +1402,8 @@ class ApiService {
     _sessionCookie = null;
     _sessionPassword = null;
     _currentUser = null;
+    _features = <String>{};
+    _featuresLoaded = false;
     _currentSettings = null;
     settingsNotifier.value = null;
     _keepMeLoggedIn = false;
@@ -1744,6 +1746,8 @@ class ApiService {
     _sessionPassword = null;
     _keepMeLoggedIn = false;
     _currentUser = null;
+    _features = <String>{};
+    _featuresLoaded = false;
     _currentSettings = null;
     settingsNotifier.value = null;
     final prefs = await SharedPreferences.getInstance();
@@ -1897,6 +1901,8 @@ class ApiService {
     _authEpoch++;
     _handlingRevocation = false;
     _currentUser = null;
+    _features = <String>{};
+    _featuresLoaded = false;
     _currentSettings = null;
     _sessionPassword = null;
     settingsNotifier.value = null;
@@ -2764,14 +2770,18 @@ class ApiService {
 
   /// Feature flags turned on for this user's team (#84), from /api/auth/me's `features`.
   Set<String> _features = <String>{};
+  bool _featuresLoaded = false;
 
   void _readFeatures(Map jsonMap) {
     final list = jsonMap['features'];
-    if (list is List) _features = list.map((e) => e.toString()).toSet();
+    if (list is List) {
+      _features = list.map((e) => e.toString()).toSet();
+      _featuresLoaded = true;
+    }
   }
 
   /// True when the server turned this feature flag on for the user's team (config/FeatureFlags.kt).
-  bool hasFeature(String key) => _features.contains(key);
+  bool hasFeature(String key) => !_featuresLoaded || _features.contains(key);
 
   // User Profile & Settings
   Future<UserModel?> fetchCurrentUser() async {
