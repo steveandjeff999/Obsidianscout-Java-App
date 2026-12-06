@@ -31,6 +31,7 @@ class _ScheduleImportScreenState extends State<ScheduleImportScreen> {
   String _mode = 'merge';
   Timer? _debounce;
   int _seq = 0;
+  int _rev = 0;
 
   bool get _ocrSupported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
@@ -43,6 +44,7 @@ class _ScheduleImportScreenState extends State<ScheduleImportScreen> {
 
   void _accept(Map<String, dynamic> res) {
     setState(() {
+      _rev++;
       _state = res;
       _rows = jsonMaps(res['rows']);
       _status = null;
@@ -57,14 +59,21 @@ class _ScheduleImportScreenState extends State<ScheduleImportScreen> {
       _busy = true;
       _status = context.tr('import.reading_file', 'Reading the file...');
     });
-    final bytes = await f.readAsBytes();
-    final res = await widget.apiService.uploadFile('/api/matches/import/parse', bytes: bytes, filename: f.name, query: {'eventKey': widget.eventKey});
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (res.success) {
-      _accept(jsonMap(res.data));
-    } else {
-      setState(() => _status = res.message ?? context.tr('import.read_failed', "Couldn't read that schedule."));
+    try {
+      final bytes = await f.readAsBytes();
+      final res = await widget.apiService.uploadFile('/api/matches/import/parse', bytes: bytes, filename: f.name, query: {'eventKey': widget.eventKey});
+      if (!mounted) return;
+      if (res.success) {
+        _accept(jsonMap(res.data));
+      } else {
+        setState(() => _status = res.message ?? context.tr('import.read_failed', "Couldn't read that schedule."));
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _status = context.tr('import.read_failed', "Couldn't read that schedule."));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -123,8 +132,12 @@ class _ScheduleImportScreenState extends State<ScheduleImportScreen> {
       final data = jsonMap(res.data);
       if (lowLines.isNotEmpty) {
         final rows0 = jsonMaps(data['rows']).map((r) => lowLines.contains(jsonInt(r['sourceLine'])) ? {...r, 'lowConfidence': true} : r).toList();
-        _rows = rows0;
-        _state = data;
+        setState(() {
+          _rev++;
+          _rows = rows0;
+          _state = data;
+          _status = null;
+        });
         await _check(immediate: true);
       } else {
         _accept(data);
@@ -303,7 +316,10 @@ class _ScheduleImportScreenState extends State<ScheduleImportScreen> {
             ActionChip(
               label: Text(context.tr('import.swap', 'Swap red and blue')),
               onPressed: () {
-                setState(() => _rows = _rows.map((r) => {...r, 'red': r['blue'], 'blue': r['red']}).toList());
+                setState(() {
+                  _rev++;
+                  _rows = _rows.map((r) => {...r, 'red': r['blue'], 'blue': r['red']}).toList();
+                });
                 _check();
               },
             ),
@@ -311,12 +327,15 @@ class _ScheduleImportScreenState extends State<ScheduleImportScreen> {
               label: Text(context.tr('import.add_row', 'Add row')),
               onPressed: () {
                 final last = _rows.isEmpty ? null : _rows.last;
-                setState(() => _rows.add({
-                      'compLevel': last?['compLevel'] ?? 'qm',
-                      'matchNumber': (jsonInt(last?['matchNumber']) ?? 0) + 1,
-                      'red': <int>[],
-                      'blue': <int>[],
-                    }));
+                setState(() {
+                  _rev++;
+                  _rows.add({
+                    'compLevel': last?['compLevel'] ?? 'qm',
+                    'matchNumber': (jsonInt(last?['matchNumber']) ?? 0) + 1,
+                    'red': <int>[],
+                    'blue': <int>[],
+                  });
+                });
                 _check();
               },
             ),
@@ -338,7 +357,7 @@ class _ScheduleImportScreenState extends State<ScheduleImportScreen> {
     final low = jsonBool(r['lowConfidence']);
     final color = hasError ? ObsidianUITheme.errorRed : (low ? Colors.amber : (rowIssues.isNotEmpty ? Colors.orange : null));
     return Card(
-      key: ValueKey('row_${i}_${_rows.length}'),
+      key: ValueKey('row_${_rev}_$i'),
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: color ?? Colors.transparent)),
       child: Padding(
@@ -376,7 +395,10 @@ class _ScheduleImportScreenState extends State<ScheduleImportScreen> {
                 icon: const Icon(Icons.delete_outline_rounded, size: 20),
                 tooltip: context.tr('import.remove_row', 'Remove row'),
                 onPressed: () {
-                  setState(() => _rows.removeAt(i));
+                  setState(() {
+                    _rev++;
+                    _rows.removeAt(i);
+                  });
                   _check();
                 },
               ),

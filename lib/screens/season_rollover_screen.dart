@@ -33,6 +33,13 @@ class _SeasonRolloverScreenState extends State<SeasonRolloverScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _year.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     final res = await widget.apiService.requestJson('GET', '/api/admin/season-rollover');
     if (!mounted) return;
@@ -67,7 +74,7 @@ class _SeasonRolloverScreenState extends State<SeasonRolloverScreen> {
     final ok = await confirmPortedAction(context,
         title: context.tr('rollover.undo', 'Undo rollover'),
         message: context.tr('rollover.undo_confirm', 'Undo the last rollover? The previous season year, event, forms and banners come back.'));
-    if (!ok) return;
+    if (!ok || !mounted) return;
     final res = await widget.apiService.requestJson('POST', '/api/admin/season-rollover/undo', body: {});
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.success ? context.tr('rollover.undo_done', 'Rollover undone') : (res.message ?? 'Undo failed'))));
@@ -151,7 +158,7 @@ class _SeasonRolloverScreenState extends State<SeasonRolloverScreen> {
                                 title: context.tr('rollover.skip_backup', 'Skip the backup'),
                                 message: context.tr('rollover.skip_confirm',
                                     'Skip the backup? If something goes wrong you can still Undo for 7 days, but a backup is the only full copy.'));
-                            if (ok) setState(() => _backup = true);
+                            if (ok && mounted) setState(() => _backup = true);
                           },
                           child: Text(context.tr('rollover.skip_backup', 'Skip the backup')),
                         ),

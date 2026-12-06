@@ -162,8 +162,8 @@ class FcmHelper {
       // Handle terminated app launch from notification
       final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
       if (initialMessage != null && initialMessage.data['type'] == 'user_export') {
-        // MainShell subscribes a moment later; let it.
-        Future.delayed(const Duration(seconds: 2), () => UserExportService.emit({...initialMessage.data, 'opened': true}));
+        // MainShell picks this up on subscribe via takePendingEvent() regardless of cold-start timing.
+        UserExportService.queuePending({...initialMessage.data, 'opened': true});
       } else if (initialMessage != null && initialMessage.data['type'] == 'slack') {
         SlackBannerOverlay.open(_slackBannerFrom(initialMessage));
       } else if (initialMessage != null) {

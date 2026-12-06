@@ -381,6 +381,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _pendingWidgetLaunch = HomeWidgetService.instance.takeInitialLaunch();
     _userExportSub = UserExportService.events.listen(_onUserExportEvent);
+    final pendingExport = UserExportService.takePendingEvent();
+    if (pendingExport != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _onUserExportEvent(pendingExport));
+    }
     _widgetLaunchSub = HomeWidgetService.instance.launches.listen((launch) {
       if (!mounted) return;
       setState(() => _pendingWidgetLaunch = launch);
@@ -668,7 +672,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    _deviceStatus.stop();
+    _deviceStatus.dispose();
     widget.apiService.permissionsNotifier.removeListener(_onPermissionsChanged);
     widget.apiService.keepScreenOnWhileScoutingNotifier.removeListener(_onKeepScreenOnChanged);
     if (_wakelockEnabled) WakelockPlus.disable();

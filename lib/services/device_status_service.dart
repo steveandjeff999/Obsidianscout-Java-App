@@ -91,6 +91,11 @@ class DeviceStatusService {
     _timer = null;
   }
 
+  void dispose() {
+    stop();
+    reading.dispose();
+  }
+
   Future<void> _tick() async {
     try {
       final raw = await _channel.invokeMapMethod<String, dynamic>('status');

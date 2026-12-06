@@ -42,6 +42,7 @@ class _TeamPhotoHistorySectionState extends State<TeamPhotoHistorySection> with 
       _loading = false;
       _error = res.success ? null : (res.message ?? context.tr('photos.load_failed', 'Could not load photos'));
       _photos = res.success ? jsonMaps(res.data) : [];
+      _picked.clear();
     });
   }
 
@@ -224,6 +225,7 @@ class PickCommentsSection extends StatefulWidget {
 
 class _PickCommentsSectionState extends State<PickCommentsSection> {
   bool _loading = true;
+  bool _submitting = false;
   bool _allEvents = false;
   List<Map<String, dynamic>> _comments = [];
   String _kind = 'note';
@@ -246,7 +248,10 @@ class _PickCommentsSectionState extends State<PickCommentsSection> {
   Future<void> _load() async {
     final ev = widget.eventKey ?? '';
     if (ev.isEmpty && !_allEvents) {
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _comments = [];
+      });
       return;
     }
     setState(() => _loading = true);
@@ -264,14 +269,19 @@ class _PickCommentsSectionState extends State<PickCommentsSection> {
 
   Future<void> _add() async {
     final text = _body.text.trim();
-    if (text.isEmpty || (widget.eventKey ?? '').isEmpty) return;
-    final res = await widget.apiService.requestJson('POST', '/api/pick-list/comments',
-        body: {'eventKey': widget.eventKey, 'teamNumber': widget.teamNumber, 'kind': _kind, 'body': text});
-    if (!mounted) return;
-    if (reportResult(context, res, action: context.tr('comments.add', 'Add comment'))) {
-      _body.clear();
-      widget.onChanged?.call();
-      _load();
+    if (_submitting || text.isEmpty || (widget.eventKey ?? '').isEmpty) return;
+    setState(() => _submitting = true);
+    try {
+      final res = await widget.apiService.requestJson('POST', '/api/pick-list/comments',
+          body: {'eventKey': widget.eventKey, 'teamNumber': widget.teamNumber, 'kind': _kind, 'body': text});
+      if (!mounted) return;
+      if (reportResult(context, res, action: context.tr('comments.add', 'Add comment'))) {
+        _body.clear();
+        widget.onChanged?.call();
+        _load();
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
@@ -370,7 +380,7 @@ class _PickCommentsSectionState extends State<PickCommentsSection> {
           Align(
             alignment: Alignment.centerRight,
             child: FilledButton.icon(
-              onPressed: _add,
+              onPressed: _submitting ? null : _add,
               icon: const Icon(Icons.add_comment_rounded, size: 18),
               label: Text(context.tr('comments.add', 'Add comment')),
             ),

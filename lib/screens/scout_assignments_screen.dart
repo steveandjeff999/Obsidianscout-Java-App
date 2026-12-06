@@ -2341,7 +2341,7 @@ class _CreateEditAssignmentBottomSheetState
     _status = a?.status ?? 'PENDING';
     _notesController.text = a?.notes ?? '';
     if (a == null) {
-      _doubleScout = widget.defaultDoubleScout;
+      _doubleScout = widget.defaultDoubleScout || (_slotOthers.length == 1 && _slotOthers.first.doubleScout);
     } else if (a.assignmentType == 'MATCH') {
       final others = _slotOthers;
       _wasDouble = a.doubleScout ||
@@ -2562,7 +2562,7 @@ class _CreateEditAssignmentBottomSheetState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         CheckboxListTile(
-          value: _doubleScout || (others.length == 1 && others.first.doubleScout),
+          value: _doubleScout,
           contentPadding: EdgeInsets.zero,
           dense: true,
           controlAffinity: ListTileControlAffinity.leading,

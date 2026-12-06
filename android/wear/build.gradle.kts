@@ -2,6 +2,7 @@
 // signs in or talks to the server; the phone app sends it a summary through the Wear Data Layer (WearRelay.kt).
 // The Data Layer only connects apps with the same applicationId and signing key, so this matches :app.
 // Build:  gradlew :wear:assembleDebug   (or assembleRelease with the same key.properties as the phone app)
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -36,7 +37,7 @@ android {
             // same key: the Wear Data Layer only pairs apps with matching signatures.
             val file = when {
                 storePath.isNullOrBlank() -> rootProject.file("app/release.keystore")
-                java.io.File(storePath).isAbsolute -> java.io.File(storePath)
+                File(storePath).isAbsolute -> File(storePath)
                 else -> rootProject.file("app/$storePath")
             }
             if (file.exists() && !storePass.isNullOrBlank()) {

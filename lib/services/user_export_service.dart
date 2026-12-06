@@ -11,12 +11,28 @@ class UserExportService {
   UserExportService._();
 
   static final StreamController<Map<String, dynamic>> _events = StreamController<Map<String, dynamic>>.broadcast();
+  static Map<String, dynamic>? _pendingEvent;
 
   /// `{status: ready|failed, jobId, subjectId, title?, body?, opened?: true when the user tapped the notification}`.
   static Stream<Map<String, dynamic>> get events => _events.stream;
 
   static void emit(Map<String, dynamic> event) {
     if (!_events.isClosed) _events.add(event);
+  }
+
+  /// Stores a cold-start export tap until [MainShell] subscribes, or emits immediately if already listening.
+  static void queuePending(Map<String, dynamic> event) {
+    if (_events.hasListener) {
+      emit(event);
+    } else {
+      _pendingEvent = event;
+    }
+  }
+
+  static Map<String, dynamic>? takePendingEvent() {
+    final e = _pendingEvent;
+    _pendingEvent = null;
+    return e;
   }
 
   static String _base(String? targetUserId) =>
