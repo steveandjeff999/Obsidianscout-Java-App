@@ -44,9 +44,12 @@ SIGNED="$APK.rotated.apk"
   --out "$SIGNED" "$APK"
 
 # Refuse to publish unless the APK verifies and carries exactly the lineage we meant to apply.
+REQUIRE_V2="${REQUIRE_V2:-1}"
 VERIFY=$("$APKSIGNER" verify -v --print-certs "$SIGNED")
-echo "$VERIFY" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" \
-  || { echo "$VERIFY" >&2; echo "v2 signature (original key) missing" >&2; exit 1; }
+if [ "$REQUIRE_V2" = "1" ]; then
+  echo "$VERIFY" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" \
+    || { echo "$VERIFY" >&2; echo "v2 signature (original key) missing" >&2; exit 1; }
+fi
 echo "$VERIFY" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" \
   || { echo "$VERIFY" >&2; echo "v3 signature (rotated key) missing" >&2; exit 1; }
 

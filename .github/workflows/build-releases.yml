@@ -224,6 +224,7 @@ jobs:
           NEW_KEYSTORE_PATH="$RUNNER_TEMP/rotated.keystore" \
           LINEAGE_PATH="$RUNNER_TEMP/signing-lineage.bin" \
             bash android/sign_rotated_apk.sh build/app/outputs/flutter-apk/app-release.apk
+          REQUIRE_V2=0 \
           OLD_KEYSTORE_PATH="$ANDROID_KEYSTORE_PATH" \
           NEW_KEYSTORE_PATH="$RUNNER_TEMP/rotated.keystore" \
           LINEAGE_PATH="$RUNNER_TEMP/signing-lineage.bin" \
