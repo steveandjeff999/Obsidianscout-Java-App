@@ -57,6 +57,12 @@ void main() {
       expect(batOverSto?.level, 'urgent');
     });
 
+    test('reports less often while the server is not keeping them', () {
+      expect(DeviceStatusService.reportInterval(true), DeviceStatusService.reportEvery);
+      expect(DeviceStatusService.reportInterval(false), DeviceStatusService.reportEveryWhenNotStored);
+      expect(DeviceStatusService.reportEveryWhenNotStored > DeviceStatusService.reportEvery, isTrue);
+    });
+
     test('dispose stops cleanly and disposes reading notifier', () {
       final svc = DeviceStatusService(_FakeApiService());
       svc.dispose();

@@ -43,6 +43,8 @@ app.*.map.json
 /android/app/debug/
 /android/app/profile/
 /android/app/release/
+# Gradle's problems report for the android project (build output, not source)
+/android/build/
 
 # Release Build Artifacts Directory
 /releases/

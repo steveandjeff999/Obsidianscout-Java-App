@@ -109,7 +109,7 @@ class DeviceStatusService {
       return;
     }
     final now = DateTime.now();
-    if (_lastReport != null && now.difference(_lastReport!) < reportEvery) return;
+    if (_lastReport != null && now.difference(_lastReport!) < reportInterval(_serverStores)) return;
     _lastReport = now;
     final r = reading.value!;
     unawaited(api.requestJson('POST', '/api/user/device-status', body: {
@@ -118,6 +118,18 @@ class DeviceStatusService {
       'freeStorageMb': r.freeStorageMb,
       'pendingEntries': api.outboxCount.value,
       'platform': 'android',
-    }));
+    }).then((res) {
+      final data = res.data;
+      if (res.success && data is Map && data['stored'] is bool) _serverStores = data['stored'] as bool;
+    }).catchError((_) {}));
   }
+
+  /// Whether the server kept the last report (the team has "Show scout device battery and storage" on).
+  bool _serverStores = true;
+
+  /// While the team setting is off the server throws reports away, so the device only checks back now and then
+  /// (to notice the setting being turned on) instead of every [reportEvery]. The on-device warning is unaffected.
+  static const Duration reportEveryWhenNotStored = Duration(minutes: 30);
+
+  static Duration reportInterval(bool serverStores) => serverStores ? reportEvery : reportEveryWhenNotStored;
 }
