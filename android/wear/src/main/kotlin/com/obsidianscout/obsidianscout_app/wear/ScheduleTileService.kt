@@ -92,7 +92,7 @@ class ScheduleTileService : TileService() {
         val s = WatchStore.summary(this)
         val now = System.currentTimeMillis() / 1000
         val col = LayoutElementBuilders.Column.Builder().setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-        val upcoming = s.matches.filter { it.start == 0L || it.start + 180 > now }.take(3)
+        val upcoming = s.upcoming(now).take(3)
         when {
             s.signedOut -> col.addContent(TileKit.text("Sign in on your phone", 14f, TileKit.white))
             s.teamNumber == 0 -> col.addContent(TileKit.text("Open Obsidian Scout on your phone", 14f, TileKit.white))

@@ -81,13 +81,18 @@ class WatchScoutBridge {
       return t == null || t + 600 > nowSeconds;
     }).toList()
       ..sort((a, b) => (a.predictedTime ?? a.scheduledTime ?? 1 << 40).compareTo(b.predictedTime ?? b.scheduledTime ?? 1 << 40));
+    final list = upcoming.isNotEmpty
+        ? upcoming
+        : (matches.toList()
+          ..sort((a, b) => (a.predictedTime ?? a.scheduledTime ?? a.matchNumber ?? 1 << 40)
+              .compareTo(b.predictedTime ?? b.scheduledTime ?? b.matchNumber ?? 1 << 40)));
     return {
       'v': 1,
       'eventKey': eventKey,
       'title': config['title']?.toString() ?? 'Match scouting',
       'fields': fields,
       'matches': [
-        for (final m in upcoming.take(_maxMatches))
+        for (final m in list.take(_maxMatches))
           {
             'key': m.matchKey,
             'number': m.matchNumber ?? 0,

@@ -85,18 +85,28 @@ object WearRelay {
 
         val us = "frc${snapshot.teamNumber}"
         if (access.optBoolean("next_match") || access.optBoolean("schedule")) {
+            val ours = snapshot.matches.filter { it.alliance != null }
+            val chosen = if (ours.isNotEmpty()) {
+                val up = snapshot.ourUpcoming(now)
+                val past = ours.filter { m -> up.none { it.key == m.key } }
+                (up + past).take(25)
+            } else {
+                snapshot.eventUpcoming(now).ifEmpty { snapshot.matches }.take(20)
+            }
             val arr = JSONArray()
-            for (m in snapshot.ourUpcoming(now).take(6)) {
-                val ours = if (m.alliance == "blue") m.blue else m.red
-                val theirs = if (m.alliance == "blue") m.red else m.blue
-                arr.put(
-                    JSONObject()
-                        .put("label", m.label)
-                        .put("alliance", m.alliance ?: "")
-                        .put("start", m.start ?: 0L)
-                        .put("partners", JSONArray(ours.filter { it != us && num(it) != "${snapshot.teamNumber}" }.map(::num)))
-                        .put("opponents", JSONArray(theirs.map(::num)))
-                )
+            for (m in chosen) {
+                val oursList = if (m.alliance == "blue") m.blue else m.red
+                val theirsList = if (m.alliance == "blue") m.red else m.blue
+                val item = JSONObject()
+                    .put("label", m.label)
+                    .put("alliance", m.alliance ?: "")
+                    .put("start", m.start ?: 0L)
+                    .put("played", m.played)
+                    .put("partners", JSONArray(oursList.filter { it != us && num(it) != "${snapshot.teamNumber}" }.map(::num)))
+                    .put("opponents", JSONArray(theirsList.map(::num)))
+                m.redScore?.let { item.put("redScore", it) }
+                m.blueScore?.let { item.put("blueScore", it) }
+                arr.put(item)
             }
             o.put("matches", arr)
         }
@@ -170,7 +180,7 @@ object WearRelay {
                     "rankings", JSONObject()
                         .put("ours", r.ours?.let(::row) ?: JSONObject.NULL)
                         .put("probTopSeeds", r.probTopSeeds ?: JSONObject.NULL)
-                        .put("top", JSONArray(r.top.take(8).map(::row)))
+                        .put("top", JSONArray(r.top.map(::row)))
                         .put("qualsComplete", r.qualsComplete)
                         .put("official", r.official)
                 )
@@ -227,13 +237,13 @@ class WearRelayListenerService : WearableListenerService() {
                 WidgetPrefs.of(this).edit().remove("wear_relay_last").apply()
                 WearRelay.push(this)
                 WidgetScheduler.ensurePeriodic(this)
-                WidgetPollReceiver.triggerNow(this)
+                WidgetPollReceiver.triggerNow(this, force = true)
             }
             WearRelay.REFRESH -> {
                 WidgetPrefs.of(this).edit().remove("wear_relay_last").apply()
                 WearRelay.push(this, force = true)
-                // Fetch fresh data too; when it lands, it reaches the watch if a tile or complication is in use.
-                WidgetPollReceiver.triggerNow(this)
+                // Fetch fresh data too; when it lands, it reaches the watch even if the phone screen is off.
+                WidgetPollReceiver.triggerNow(this, force = true)
             }
             WearRelay.BYE -> {
                 WearRelay.setActive(this, false)

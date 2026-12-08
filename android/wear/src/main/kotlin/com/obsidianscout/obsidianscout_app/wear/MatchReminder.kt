@@ -32,7 +32,7 @@ object MatchReminder {
 
     /** The next match we haven't buzzed for whose reminder time is still ahead (or just passed). */
     internal fun nextToRemind(summary: WatchSummary, now: Long, lastKey: String?): WatchMatch? =
-        summary.matches.firstOrNull { m -> m.start > 0 && m.start > now && key(m) != lastKey }
+        summary.matches.firstOrNull { m -> !m.played && m.start > 0 && m.start > now && key(m) != lastKey }
 
     private fun key(m: WatchMatch) = "${m.label}@${m.start}"
 

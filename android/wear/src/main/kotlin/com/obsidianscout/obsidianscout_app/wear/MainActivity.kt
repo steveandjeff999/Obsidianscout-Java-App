@@ -113,7 +113,7 @@ class MainActivity : Activity() {
         ui.body.addView(ui.text("Nothing from the phone yet.", 13f, WearUi.MUTED))
     }
 
-    private fun upcoming(s: WatchSummary, now: Long) = s.matches.filter { it.start == 0L || it.start + 180 > now }
+    private fun upcoming(s: WatchSummary, now: Long) = s.upcoming(now)
 
     // ---- Home ----
 
@@ -191,7 +191,9 @@ class MainActivity : Activity() {
             WatchScout.lastProblem(this)?.let { ui.body.addView(ui.text(it, 11f, WearUi.RED)) }
         }
         if (s.allowed("schedule") || s.allowed("next_match")) {
-            ui.body.addView(ui.button("Matches · ${upcoming(s, now).size}") { open("matches") })
+            val up = upcoming(s, now).size
+            val count = if (up > 0) up else s.matches.size
+            ui.body.addView(ui.button("Matches · $count") { open("matches") })
         }
         s.section("assignments")?.let { ui.body.addView(ui.button("My assignments · ${it.optInt("remaining")}") { open("assignments") }) }
         s.section("predictor")?.let { p ->
@@ -237,25 +239,55 @@ class MainActivity : Activity() {
 
     private fun matches(s: WatchSummary, now: Long) {
         ui.body.addView(ui.text("Matches", 15f, bold = true))
-        val list = upcoming(s, now)
-        if (list.isEmpty()) {
-            ui.body.addView(ui.text("No more matches", 14f, WearUi.MUTED))
+        val up = upcoming(s, now)
+        val played = s.matches.filter { it !in up }
+        if (up.isEmpty() && played.isEmpty()) {
+            ui.body.addView(ui.text("No matches synced yet.", 14f, WearUi.MUTED))
             return
         }
-        nextCard(list.first(), now, compact = false)
-        val later = list.drop(1)
-        if (later.isNotEmpty()) {
+        if (up.isNotEmpty()) {
+            nextCard(up.first(), now, compact = false)
+            val later = up.drop(1)
+            if (later.isNotEmpty()) {
+                ui.body.addView(ui.space(8))
+                ui.body.addView(ui.text("Coming up", 12f, WearUi.MUTED))
+                later.forEach { m ->
+                    val left = ui.text(m.label, 15f, WearUi.allianceColor(m.alliance), bold = true, center = false).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+                    val right = ui.text(WatchStore.countdown(m.start, now), 13f, center = false).apply {
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                    }
+                    ui.body.addView(ui.row(left, right))
+                    if (m.partners.isNotEmpty() || m.opponents.isNotEmpty()) {
+                        val teams = listOfNotNull(
+                            m.partners.takeIf { it.isNotEmpty() }?.let { "with " + it.joinToString(" ") },
+                            m.opponents.takeIf { it.isNotEmpty() }?.let { "vs " + it.joinToString(" ") },
+                        ).joinToString("  ")
+                        ui.body.addView(ui.text(teams, 11f, WearUi.MUTED, center = false))
+                    }
+                }
+            }
+        }
+        if (played.isNotEmpty()) {
             ui.body.addView(ui.space(8))
-            ui.body.addView(ui.text("Coming up", 12f, WearUi.MUTED))
-            later.forEach { m ->
+            ui.body.addView(ui.text("Played", 12f, WearUi.MUTED))
+            played.forEach { m ->
                 val left = ui.text(m.label, 15f, WearUi.allianceColor(m.alliance), bold = true, center = false).apply {
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 }
-                val right = ui.text(WatchStore.countdown(m.start, now), 13f, center = false).apply {
+                val score = if (m.redScore != null && m.blueScore != null) "${m.redScore}-${m.blueScore}" else "Played"
+                val right = ui.text(score, 13f, WearUi.MUTED, center = false).apply {
                     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 }
                 ui.body.addView(ui.row(left, right))
-                if (m.partners.isNotEmpty()) ui.body.addView(ui.text("with " + m.partners.joinToString(" ") + "  vs " + m.opponents.joinToString(" "), 11f, WearUi.MUTED, center = false))
+                if (m.partners.isNotEmpty() || m.opponents.isNotEmpty()) {
+                    val teams = listOfNotNull(
+                        m.partners.takeIf { it.isNotEmpty() }?.let { "with " + it.joinToString(" ") },
+                        m.opponents.takeIf { it.isNotEmpty() }?.let { "vs " + it.joinToString(" ") },
+                    ).joinToString("  ")
+                    ui.body.addView(ui.text(teams, 11f, WearUi.MUTED, center = false))
+                }
             }
         }
     }
@@ -343,10 +375,11 @@ class MainActivity : Activity() {
         val top = r.optJSONArray("top").objects()
         if (top.isNotEmpty()) {
             ui.body.addView(ui.space(6))
-            ui.body.addView(ui.text("Top teams", 12f, WearUi.MUTED))
+            ui.body.addView(ui.text("All rankings (${top.size})", 12f, WearUi.MUTED))
             top.forEach { t ->
                 val us = t.optInt("team") == s.teamNumber
-                val left = ui.text("${t.optInt("rank")}. ${t.optInt("team")}", 14f, if (us) WearUi.AMBER else android.graphics.Color.WHITE, bold = us, center = false).apply {
+                val rankStr = t.optInt("rank").takeIf { it > 0 }?.let { "$it." } ?: "–"
+                val left = ui.text("$rankStr ${t.optInt("team")}", 14f, if (us) WearUi.AMBER else android.graphics.Color.WHITE, bold = us, center = false).apply {
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 }
                 val right = ui.text(t.optString("record"), 12f, WearUi.MUTED, center = false).apply {

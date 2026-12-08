@@ -43,7 +43,7 @@ class MainActivity : FlutterFragmentActivity(), GamepadsCompatibleActivity {
                 }
                 // The app wrote a new snapshot: pass it on to a paired watch (#49).
                 "wearSync" -> {
-                    WearRelay.push(applicationContext)
+                    WearRelay.push(applicationContext, force = true)
                     result.success(true)
                 }
                 else -> result.notImplemented()

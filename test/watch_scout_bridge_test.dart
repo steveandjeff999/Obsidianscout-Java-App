@@ -56,4 +56,19 @@ void main() {
     expect(form['eventKey'], 'ev');
     expect((form['fields'] as List).single['id'], 'auto_notes');
   });
+
+  test('falls back to played matches when no upcoming matches remain', () {
+    final form = WatchScoutBridge.buildForm(
+      canScout: true,
+      eventKey: 'ev',
+      config: config,
+      matches: [
+        match('q2', time: now - 1800, redScore: 60),
+        match('q1', time: now - 3600, redScore: 50),
+      ],
+      nowSeconds: now,
+    )!;
+    final matches = form['matches'] as List;
+    expect(matches.map((m) => m['key']), ['q1', 'q2']);
+  });
 }

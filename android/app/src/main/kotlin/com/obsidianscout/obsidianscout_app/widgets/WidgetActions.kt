@@ -20,10 +20,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object WidgetFetchNow {
     private val running = AtomicBoolean(false)
+    private val forceWear = AtomicBoolean(false)
     private val waiters = ConcurrentLinkedQueue<() -> Unit>()
 
     /** [finish] is the receiver's goAsync handle; it's released when the fetch is done. */
-    fun start(context: Context, finish: () -> Unit) {
+    fun start(context: Context, force: Boolean = false, finish: () -> Unit) {
+        if (force) forceWear.set(true)
         waiters.add(finish)
         if (!running.compareAndSet(false, true)) return
         val app = context.applicationContext
@@ -34,8 +36,9 @@ object WidgetFetchNow {
         while (true) {
             // The callers this round answers: everyone who asked before it started.
             val batch = generateSequence { waiters.poll() }.toList()
+            val force = forceWear.getAndSet(false)
             try {
-                fetchAndRedraw(app)
+                fetchAndRedraw(app, force)
             } finally {
                 batch.forEach { runCatching { it() } }
             }
@@ -45,8 +48,8 @@ object WidgetFetchNow {
         }
     }
 
-    suspend fun fetchAndRedraw(app: Context) {
-        when (withTimeoutOrNull(9_000) { WidgetFetcher.fetch(app) }) {
+    suspend fun fetchAndRedraw(app: Context, forceWearPush: Boolean = false) {
+        when (withTimeoutOrNull(9_000) { WidgetFetcher.fetch(app, forceWearPush = forceWearPush) }) {
             WidgetFetcher.Outcome.UPDATED, WidgetFetcher.Outcome.UNCHANGED, WidgetFetcher.Outcome.SIGNED_OUT -> {
                 WidgetAccessGate.applyFromSnapshot(app, WidgetPrefs.snapshot(app))
                 WidgetUpdater.updateAll(app)

@@ -253,16 +253,19 @@ class WidgetPollReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         WidgetScheduler.pollFired(context)
         WidgetScheduler.armPoll(context)
-        // Screen off: nothing to show anyone, so skip the network until the screen comes back on.
-        if (!WidgetScheduler.isScreenOn(context)) return
+        val force = intent.getBooleanExtra(EXTRA_FORCE, false)
+        // Screen off: nothing to show anyone, so skip the network unless the watch explicitly asked.
+        if (!force && !WidgetScheduler.isScreenOn(context)) return
         val pending = goAsync()
-        WidgetFetchNow.start(context) { runCatching { pending.finish() } }
+        WidgetFetchNow.start(context, force = force) { runCatching { pending.finish() } }
     }
 
     companion object {
-        fun triggerNow(context: Context) {
+        private const val EXTRA_FORCE = "force"
+
+        fun triggerNow(context: Context, force: Boolean = false) {
             runCatching {
-                context.sendBroadcast(Intent(context, WidgetPollReceiver::class.java))
+                context.sendBroadcast(Intent(context, WidgetPollReceiver::class.java).putExtra(EXTRA_FORCE, force))
             }.onFailure {
                 WidgetScheduler.refreshSoon(context)
             }
@@ -327,7 +330,7 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
 object WidgetFetcher {
     enum class Outcome { UPDATED, UNCHANGED, SIGNED_OUT, NO_CREDENTIALS, FAILED }
 
-    fun fetch(context: Context): Outcome {
+    fun fetch(context: Context, forceWearPush: Boolean = false): Outcome {
         val prefs = WidgetPrefs.of(context)
         val token = prefs.getString(WidgetPrefs.TOKEN, null)?.takeIf { it.isNotBlank() }
         val server = prefs.getString(WidgetPrefs.SERVER_URL, null)?.trimEnd('/')?.takeIf { it.isNotBlank() }
@@ -356,7 +359,7 @@ object WidgetFetcher {
                         .putLong(WidgetPrefs.FETCHED_AT, now)
                         .putBoolean(WidgetPrefs.AUTH_EXPIRED, false)
                         .apply()
-                    WearRelay.push(context)
+                    WearRelay.push(context, force = forceWearPush)
                     Outcome.UPDATED
                 }
                 304 -> {
@@ -364,6 +367,7 @@ object WidgetFetcher {
                         .putLong(WidgetPrefs.FETCHED_AT, now)
                         .putBoolean(WidgetPrefs.AUTH_EXPIRED, false)
                         .apply()
+                    if (forceWearPush) WearRelay.push(context, force = true)
                     Outcome.UNCHANGED
                 }
                 401 -> {
@@ -375,7 +379,7 @@ object WidgetFetcher {
                         .putString(WidgetPrefs.SNAPSHOT, """{"v":1,"signedOut":true}""")
                         .putLong(WidgetPrefs.FETCHED_AT, now)
                         .apply()
-                    WearRelay.push(context)
+                    WearRelay.push(context, force = forceWearPush)
                     Outcome.SIGNED_OUT
                 }
                 else -> Outcome.FAILED

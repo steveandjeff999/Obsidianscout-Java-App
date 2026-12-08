@@ -1,0 +1,201 @@
+name: Build Apple (macOS & iOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Git tag or branch to build'
+        required: true
+        type: string
+      semver:
+        description: 'Semantic version (build-name)'
+        required: true
+        type: string
+      build_number:
+        description: 'Build number'
+        required: true
+        type: string
+      runner:
+        description: 'macOS runner pool label'
+        required: true
+        default: 'macos-15'
+        type: string
+      target:
+        description: 'Target to build: macos, ios, or both'
+        required: true
+        default: 'both'
+        type: string
+      release_run_id:
+        description: 'Parent release workflow run ID for sibling takeover'
+        required: true
+        default: ''
+        type: string
+      attempt:
+        description: 'Attempt number for caller tracking'
+        required: true
+        default: '1'
+        type: string
+
+run-name: "Apple Build (${{ inputs.target }} / ${{ inputs.runner }}) [rel-${{ inputs.release_run_id }}-${{ inputs.attempt }}]"
+
+jobs:
+  build:
+    name: Build ${{ inputs.target }} (${{ inputs.runner }})
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 55
+    permissions:
+      actions: write
+      contents: read
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Set up Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Install Dependencies
+        run: |
+          flutter config --enable-swift-package-manager
+          flutter pub get
+
+      # No signing certificate in CI, so the app is ad-hoc signed. Push and keychain-group entitlements need a
+      # provisioning profile and would stop an ad-hoc signed app from launching, so leave them out of this build.
+      - name: Remove Entitlements That Need a Provisioning Profile (macOS)
+        if: inputs.target == 'macos' || inputs.target == 'both'
+        run: |
+          for f in macos/Runner/Release.entitlements macos/Runner/DebugProfile.entitlements; do
+            /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.aps-environment" "$f" || true
+            /usr/libexec/PlistBuddy -c "Delete :keychain-access-groups" "$f" || true
+          done
+
+      - name: Build macOS Desktop Application
+        if: inputs.target == 'macos' || inputs.target == 'both'
+        run: flutter build macos --release --build-name=${{ inputs.semver }} --build-number=${{ inputs.build_number }}
+
+      - name: Package macOS .dmg and .zip
+        if: inputs.target == 'macos' || inputs.target == 'both'
+        run: |
+          APP_SRC="build/macos/Build/Products/Release/obsidianscout_app.app"
+          STAGE="/tmp/obsidianscout_dmg"
+          mkdir -p macos_out "$STAGE"
+          ditto "$APP_SRC" "$STAGE/ObsidianScout.app"
+          ln -s /Applications "$STAGE/Applications"
+          hdiutil create -volname "ObsidianScout" -srcfolder "$STAGE" -ov -format UDZO "macos_out/ObsidianScout-macOS.dmg"
+          ditto -c -k --keepParent "$STAGE/ObsidianScout.app" "macos_out/ObsidianScout-macOS.zip"
+
+      - name: Upload macOS Artifacts
+        if: inputs.target == 'macos' || inputs.target == 'both'
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-release
+          path: macos_out/*
+
+      - name: Build iOS Release App (No Code Signing)
+        if: inputs.target == 'ios' || inputs.target == 'both'
+        run: flutter build ios --release --no-codesign --build-name=${{ inputs.semver }} --build-number=${{ inputs.build_number }}
+
+      # An unsigned .ipa can't be installed as-is; re-sign it with your own Apple ID (e.g. Sideloadly / AltStore)
+      - name: Package Unsigned .ipa
+        if: inputs.target == 'ios' || inputs.target == 'both'
+        run: |
+          mkdir -p ios_out /tmp/obsidianscout_ipa/Payload
+          ditto build/ios/iphoneos/Runner.app /tmp/obsidianscout_ipa/Payload/Runner.app
+          (cd /tmp/obsidianscout_ipa && zip -qry "$GITHUB_WORKSPACE/ios_out/ObsidianScout-iOS-unsigned.ipa" Payload)
+
+      - name: Upload iOS Artifacts
+        if: inputs.target == 'ios' || inputs.target == 'both'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release
+          path: ios_out/*
+
+      - name: Check If Sibling Build Is Stalled (Takeover)
+        id: takeover
+        if: inputs.target != 'both' && inputs.release_run_id != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MY_TARGET: ${{ inputs.target }}
+          REL_ID: ${{ inputs.release_run_id }}
+        run: |
+          set -euo pipefail
+          if [ "$MY_TARGET" = "macos" ]; then
+            OTHER_TARGET="ios"
+          else
+            OTHER_TARGET="macos"
+          fi
+
+          RUNS_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/build-apple.yml/runs?event=workflow_dispatch&per_page=30")
+          ACTIVE_COUNT=$(echo "$RUNS_JSON" | jq --arg rel "[rel-${REL_ID}-" --arg tgt "(${OTHER_TARGET} /" '
+            [.workflow_runs[] | select((.display_title | contains($rel)) and (.display_title | contains($tgt)))
+              | select(.status == "in_progress" or (.status == "completed" and .conclusion == "success"))] | length')
+
+          if [ "$ACTIVE_COUNT" -gt 0 ]; then
+            echo "Sibling $OTHER_TARGET is already running or completed; skipping takeover."
+            echo "takeover=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          QUEUED_IDS=$(echo "$RUNS_JSON" | jq -r --arg rel "[rel-${REL_ID}-" --arg tgt "(${OTHER_TARGET} /" '
+            .workflow_runs[] | select((.display_title | contains($rel)) and (.display_title | contains($tgt)))
+              | select(.status == "queued" or .status == "waiting" or .status == "pending") | .id')
+
+          for SID in $QUEUED_IDS; do
+            echo "Cancelling stalled $OTHER_TARGET run $SID so this runner can build it..."
+            gh run cancel "$SID" || true
+          done
+
+          echo "Taking over $OTHER_TARGET build on this runner (${{ inputs.runner }})."
+          echo "takeover=true" >> "$GITHUB_OUTPUT"
+
+      - name: Remove Entitlements That Need a Provisioning Profile (Takeover macOS)
+        if: inputs.target == 'ios' && steps.takeover.outputs.takeover == 'true'
+        run: |
+          for f in macos/Runner/Release.entitlements macos/Runner/DebugProfile.entitlements; do
+            /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.aps-environment" "$f" || true
+            /usr/libexec/PlistBuddy -c "Delete :keychain-access-groups" "$f" || true
+          done
+
+      - name: Build macOS Desktop Application (Takeover)
+        if: inputs.target == 'ios' && steps.takeover.outputs.takeover == 'true'
+        run: flutter build macos --release --build-name=${{ inputs.semver }} --build-number=${{ inputs.build_number }}
+
+      - name: Package macOS .dmg and .zip (Takeover)
+        if: inputs.target == 'ios' && steps.takeover.outputs.takeover == 'true'
+        run: |
+          APP_SRC="build/macos/Build/Products/Release/obsidianscout_app.app"
+          STAGE="/tmp/obsidianscout_dmg"
+          mkdir -p macos_out "$STAGE"
+          ditto "$APP_SRC" "$STAGE/ObsidianScout.app"
+          ln -s /Applications "$STAGE/Applications"
+          hdiutil create -volname "ObsidianScout" -srcfolder "$STAGE" -ov -format UDZO "macos_out/ObsidianScout-macOS.dmg"
+          ditto -c -k --keepParent "$STAGE/ObsidianScout.app" "macos_out/ObsidianScout-macOS.zip"
+
+      - name: Upload macOS Artifacts (Takeover)
+        if: inputs.target == 'ios' && steps.takeover.outputs.takeover == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-release
+          path: macos_out/*
+
+      - name: Build iOS Release App (Takeover)
+        if: inputs.target == 'macos' && steps.takeover.outputs.takeover == 'true'
+        run: flutter build ios --release --no-codesign --build-name=${{ inputs.semver }} --build-number=${{ inputs.build_number }}
+
+      - name: Package Unsigned .ipa (Takeover)
+        if: inputs.target == 'macos' && steps.takeover.outputs.takeover == 'true'
+        run: |
+          mkdir -p ios_out /tmp/obsidianscout_ipa/Payload
+          ditto build/ios/iphoneos/Runner.app /tmp/obsidianscout_ipa/Payload/Runner.app
+          (cd /tmp/obsidianscout_ipa && zip -qry "$GITHUB_WORKSPACE/ios_out/ObsidianScout-iOS-unsigned.ipa" Payload)
+
+      - name: Upload iOS Artifacts (Takeover)
+        if: inputs.target == 'macos' && steps.takeover.outputs.takeover == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release
+          path: ios_out/*

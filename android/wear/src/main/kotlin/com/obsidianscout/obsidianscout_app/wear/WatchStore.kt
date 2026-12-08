@@ -7,7 +7,16 @@ import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUp
 import com.google.android.gms.wearable.Wearable
 import org.json.JSONObject
 
-data class WatchMatch(val label: String, val alliance: String, val start: Long, val partners: List<String>, val opponents: List<String>)
+data class WatchMatch(
+    val label: String,
+    val alliance: String,
+    val start: Long,
+    val partners: List<String>,
+    val opponents: List<String>,
+    val played: Boolean = false,
+    val redScore: Int? = null,
+    val blueScore: Int? = null,
+)
 
 data class WatchSummary(
     val signedOut: Boolean,
@@ -35,8 +44,11 @@ data class WatchSummary(
 
     val pendingUploads: Int get() = raw?.optInt("pendingUploads", 0) ?: 0
 
+    /** Upcoming matches that haven't been played and haven't started more than 3 minutes ago. */
+    fun upcoming(nowSeconds: Long): List<WatchMatch> = matches.filter { !it.played && (it.start == 0L || it.start + 180 > nowSeconds) }
+
     /** Our next match that hasn't started more than 3 minutes ago (the phone's list can be up to 15 minutes old). */
-    fun next(nowSeconds: Long): WatchMatch? = matches.firstOrNull { it.start == 0L || it.start + 180 > nowSeconds }
+    fun next(nowSeconds: Long): WatchMatch? = upcoming(nowSeconds).firstOrNull()
 
     companion object {
         val EMPTY = WatchSummary(false, 0, null, emptyList())
@@ -48,7 +60,17 @@ data class WatchSummary(
             val list = (0 until (arr?.length() ?: 0)).mapNotNull { i ->
                 val m = arr!!.optJSONObject(i) ?: return@mapNotNull null
                 fun strs(k: String) = m.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
-                WatchMatch(m.optString("label"), m.optString("alliance"), m.optLong("start"), strs("partners"), strs("opponents"))
+                fun intOrNull(k: String) = if (m.has(k) && !m.isNull(k)) m.optInt(k) else null
+                WatchMatch(
+                    label = m.optString("label"),
+                    alliance = m.optString("alliance"),
+                    start = m.optLong("start"),
+                    partners = strs("partners"),
+                    opponents = strs("opponents"),
+                    played = m.optBoolean("played", false),
+                    redScore = intOrNull("redScore"),
+                    blueScore = intOrNull("blueScore"),
+                )
             }
             return WatchSummary(false, o.optInt("teamNumber"), o.optString("event").takeIf { it.isNotEmpty() }, list, o.optLong("generatedAt"), o)
         }
