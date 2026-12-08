@@ -488,8 +488,8 @@ jobs:
           DISPATCH_REF: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          MACOS_POOLS=("macos-15" "macos-26" "macos-15-intel" "macos-26-intel")
-          IOS_POOLS=("macos-26" "macos-15" "macos-26-intel" "macos-15-intel")
+          MACOS_POOLS=("macos-26" "macos-26-intel" "macos-15" "macos-15-intel")
+          IOS_POOLS=("macos-26-intel" "macos-26" "macos-15-intel" "macos-15")
           QUEUE_TIMEOUT=180
           RUN_TIMEOUT=3300
           NEED_MACOS=1

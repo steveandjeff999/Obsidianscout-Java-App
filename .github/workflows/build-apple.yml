@@ -53,6 +53,17 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
+      - name: Select Xcode 26+ (Required by connectivity_plus)
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n1 || true)
+          if [ -n "$XCODE" ]; then
+            echo "Selecting $XCODE"
+            sudo xcode-select -s "$XCODE/Contents/Developer"
+          else
+            echo "::warning::No Xcode 26+ found in /Applications; using default Xcode:"
+          fi
+          xcodebuild -version
+
       - name: Set up Flutter SDK
         uses: subosito/flutter-action@v2
         with:
