@@ -22,6 +22,10 @@ class _WatchInstallCardState extends State<WatchInstallCard> {
   bool _busy = false;
   String? _stage;
   double? _progress;
+  int _transferred = 0;
+  int _total = 0;
+
+  static String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 
   @override
   void initState() {
@@ -46,6 +50,8 @@ class _WatchInstallCardState extends State<WatchInstallCard> {
       _busy = true;
       _stage = 'download';
       _progress = null;
+      _transferred = 0;
+      _total = 0;
     });
     final messenger = ScaffoldMessenger.of(context);
     String text;
@@ -53,10 +59,23 @@ class _WatchInstallCardState extends State<WatchInstallCard> {
     try {
       final r = await WatchInstallService.instance.installLatest(
         onStage: (s) {
-          if (mounted) setState(() => _stage = s);
+          if (mounted && s != _stage) {
+            setState(() {
+              _stage = s;
+              _progress = null;
+              _transferred = 0;
+              _total = 0;
+            });
+          }
         },
         onProgress: (received, total) {
-          if (mounted && total > 0) setState(() => _progress = received / total);
+          if (mounted) {
+            setState(() {
+              _transferred = received;
+              _total = total;
+              _progress = total > 0 ? (received / total).clamp(0.0, 1.0) : null;
+            });
+          }
         },
       );
       if (!mounted) return;
@@ -94,6 +113,9 @@ class _WatchInstallCardState extends State<WatchInstallCard> {
         setState(() {
           _busy = false;
           _stage = null;
+          _progress = null;
+          _transferred = 0;
+          _total = 0;
         });
       }
     }
@@ -117,9 +139,12 @@ class _WatchInstallCardState extends State<WatchInstallCard> {
 
     final String subtitle;
     if (_busy) {
-      subtitle = _stage == 'send'
-          ? context.tr('watch_install.sending', 'Sending to the watch. Keep it nearby…')
-          : context.tr('watch_install.downloading', 'Downloading the watch app…');
+      subtitle = switch (_stage) {
+        'send' => context.tr('watch_install.sending', 'Sending to the watch. Keep it nearby…'),
+        'verify' => context.tr('watch_install.verifying', 'Waiting for the watch to verify the update…'),
+        'opening' => context.tr('watch_install.opening', 'Opening installer on the watch…'),
+        _ => context.tr('watch_install.downloading', 'Downloading the watch app…'),
+      };
     } else if (hasApp) {
       subtitle = context
           .tr('watch_install.subtitle', 'Send the latest watch app to {watch}. You confirm the install on the watch.')
@@ -151,7 +176,31 @@ class _WatchInstallCardState extends State<WatchInstallCard> {
             Text(subtitle, style: TextStyle(fontSize: 13, color: secondaryTextColor)),
             if (_busy) ...[
               const SizedBox(height: 12),
-              LinearProgressIndicator(value: _stage == 'download' ? _progress : null),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: (_stage == 'download' || _stage == 'send') ? _progress : null,
+                  minHeight: 8,
+                  color: ObsidianUITheme.primaryAccent,
+                  backgroundColor: ObsidianUITheme.primaryAccent.withValues(alpha: 0.15),
+                ),
+              ),
+              if ((_stage == 'download' || _stage == 'send') && _total > 0 && _progress != null) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '${(_progress! * 100).round()}%',
+                      style: TextStyle(fontSize: 12, color: secondaryTextColor, fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      '${_mb(_transferred)} / ${_mb(_total)} MB',
+                      style: TextStyle(fontSize: 12, color: secondaryTextColor),
+                    ),
+                  ],
+                ),
+              ],
             ],
             const SizedBox(height: 12),
             Align(

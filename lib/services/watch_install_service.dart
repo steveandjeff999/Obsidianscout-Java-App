@@ -39,6 +39,9 @@ class WatchInstallService {
 
   static const MethodChannel _channel = MethodChannel('obsidianscout/watch_install');
 
+  @visibleForTesting
+  Future<String> Function(void Function(int received, int total)? onProgress)? debugDownloadWearApk;
+
   bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   Future<WatchStatus> status() async {
@@ -58,7 +61,8 @@ class WatchInstallService {
   }
 
   /// Downloads the latest watch app (reusing a verified earlier download) and sends it to the watch.
-  /// [onStage] reports 'download' then 'send'. Throws [AppUpdateCheckException] when GitHub can't be reached.
+  /// [onStage] reports 'download', 'send', 'verify', then 'opening'. Throws [AppUpdateCheckException] when GitHub
+  /// can't be reached.
   Future<WatchInstallResult> installLatest({
     void Function(String stage)? onStage,
     void Function(int received, int total)? onProgress,
@@ -67,10 +71,40 @@ class WatchInstallService {
       return const WatchInstallResult(WatchInstallStatus.error, message: 'Only available on Android.');
     }
     onStage?.call('download');
-    final wear = await AppUpdateService.instance.latestWearApk();
-    final path = await AppUpdateService.instance.downloadWearApk(wear, onProgress: onProgress);
+    final String path;
+    if (debugDownloadWearApk != null) {
+      path = await debugDownloadWearApk!(onProgress);
+    } else {
+      final wear = await AppUpdateService.instance.latestWearApk();
+      path = await AppUpdateService.instance.downloadWearApk(wear, onProgress: onProgress);
+    }
+    return sendApk(path, onStage: onStage, onProgress: onProgress);
+  }
+
+  /// Sends a previously downloaded watch APK at [path] to the watch and reports transfer progress.
+  @visibleForTesting
+  Future<WatchInstallResult> sendApk(
+    String path, {
+    void Function(String stage)? onStage,
+    void Function(int received, int total)? onProgress,
+  }) async {
     onStage?.call('send');
-    final raw = await _channel.invokeMapMethod<String, dynamic>('send', {'path': path}) ?? const {};
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'progress' && call.arguments is Map) {
+        final args = call.arguments as Map;
+        final stage = args['stage']?.toString();
+        final sent = (args['sent'] as num?)?.toInt() ?? 0;
+        final total = (args['total'] as num?)?.toInt() ?? 0;
+        if (stage != null) onStage?.call(stage);
+        if (total > 0) onProgress?.call(sent, total);
+      }
+    });
+    final Map<String, dynamic> raw;
+    try {
+      raw = await _channel.invokeMapMethod<String, dynamic>('send', {'path': path}) ?? const {};
+    } finally {
+      _channel.setMethodCallHandler(null);
+    }
     final status = switch (raw['status']) {
       'ready' => WatchInstallStatus.ready,
       'up_to_date' => WatchInstallStatus.upToDate,

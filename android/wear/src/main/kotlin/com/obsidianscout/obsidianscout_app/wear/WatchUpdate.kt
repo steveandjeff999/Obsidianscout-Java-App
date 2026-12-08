@@ -5,6 +5,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.os.Build
+import android.os.SystemClock
 import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
@@ -19,6 +20,7 @@ import java.security.MessageDigest
  */
 object WatchUpdate {
     const val CHANNEL_PATH = "/obsidianscout/wear-apk"
+    const val PROGRESS_PATH = "/obsidianscout/wear-apk/progress"
     const val RESULT_PATH = "/obsidianscout/wear-apk/result"
 
     /** The received APK, kept until it installs or a newer one arrives. */
@@ -81,6 +83,7 @@ object WatchUpdate {
     /** Saves the channel's bytes to [apkFile], checks them and returns the result for the phone. */
     fun receive(context: Context, channel: ChannelClient.Channel): String {
         val client: ChannelClient = Wearable.getChannelClient(context)
+        val messages = Wearable.getMessageClient(context)
         val part = partFile(context)
         val target = apkFile(context)
         return try {
@@ -88,13 +91,20 @@ object WatchUpdate {
                 part.outputStream().use { out ->
                     val buf = ByteArray(64 * 1024)
                     var total = 0L
+                    var lastReport = 0L
                     while (true) {
                         val n = input.read(buf)
                         if (n < 0) break
                         total += n
                         if (total > MAX_BYTES) throw IllegalStateException("The package is too large.")
                         out.write(buf, 0, n)
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastReport >= 250L) {
+                            lastReport = now
+                            messages.sendMessage(channel.nodeId, PROGRESS_PATH, total.toString().toByteArray())
+                        }
                     }
+                    messages.sendMessage(channel.nodeId, PROGRESS_PATH, total.toString().toByteArray())
                 }
             }
             val result = check(context, part)
