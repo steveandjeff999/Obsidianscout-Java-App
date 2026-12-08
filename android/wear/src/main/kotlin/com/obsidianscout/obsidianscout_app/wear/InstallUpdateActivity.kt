@@ -10,6 +10,10 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 /**
@@ -18,22 +22,59 @@ import android.widget.TextView
  */
 class InstallUpdateActivity : Activity() {
     private lateinit var text: TextView
-    private var askedPermission = false
+    private lateinit var retryButton: Button
+    private lateinit var settingsButton: Button
     private var committed = false
     /** Set once the install failed or was cancelled: show why rather than starting over on every resume. */
     private var stopped = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        text = TextView(this).apply {
+        if (savedInstanceState != null) {
+            committed = savedInstanceState.getBoolean(STATE_COMMITTED, false)
+            stopped = savedInstanceState.getBoolean(STATE_STOPPED, false)
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(32, 32, 32, 32)
+        }
+        text = TextView(this).apply {
+            gravity = Gravity.CENTER
             textSize = 14f
         }
-        setContentView(text)
+        retryButton = Button(this).apply {
+            setText(R.string.update_retry)
+            visibility = View.GONE
+            setOnClickListener {
+                stopped = false
+                committed = false
+                hideActions()
+                start()
+            }
+        }
+        settingsButton = Button(this).apply {
+            setText(R.string.update_open_settings)
+            visibility = View.GONE
+            setOnClickListener { openInstallSettings() }
+        }
+        container.addView(text)
+        container.addView(retryButton)
+        container.addView(settingsButton)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(container)
+        }
+        setContentView(scroll)
         // Recreated while a session was running: wait for its status rather than committing another.
         if (intent?.action == ACTION_STATUS) committed = true
         handleStatus(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_COMMITTED, committed)
+        outState.putBoolean(STATE_STOPPED, stopped)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -47,9 +88,24 @@ class InstallUpdateActivity : Activity() {
         if (!committed && !stopped) start()
     }
 
+    private fun hideActions() {
+        retryButton.visibility = View.GONE
+        settingsButton.visibility = View.GONE
+    }
+
+    private fun openInstallSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+        } catch (e: ActivityNotFoundException) {
+            text.text = getString(R.string.update_no_permission_screen)
+            settingsButton.visibility = View.GONE
+        }
+    }
+
     private fun start() {
         val apk = WatchUpdate.apkFile(this)
         if (!apk.isFile) {
+            hideActions()
             text.text = getString(R.string.update_none)
             return
         }
@@ -57,30 +113,21 @@ class InstallUpdateActivity : Activity() {
         val check = WatchUpdate.check(this, apk)
         if (!check.startsWith("ready:")) {
             apk.delete()
+            hideActions()
             text.text = if (check.startsWith("up_to_date:")) getString(R.string.update_current) else check.removePrefix("error:")
             return
         }
-        if (!packageManager.canRequestPackageInstalls()) {
-            if (askedPermission) {
-                text.text = getString(R.string.update_needs_permission)
-                return
-            }
-            askedPermission = true
-            text.text = getString(R.string.update_needs_permission)
-            try {
-                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-            } catch (e: ActivityNotFoundException) {
-                text.text = getString(R.string.update_no_permission_screen)
-            }
-            return
-        }
+        hideActions()
         committed = true
         text.text = getString(R.string.update_installing, check.removePrefix("ready:"))
         try {
             commit(apk)
         } catch (e: Exception) {
             committed = false
-            text.text = e.message ?: getString(R.string.update_failed)
+            stopped = true
+            text.text = e.message ?: getString(R.string.update_needs_permission)
+            retryButton.visibility = View.VISIBLE
+            settingsButton.visibility = View.VISIBLE
         }
     }
 
@@ -109,24 +156,33 @@ class InstallUpdateActivity : Activity() {
         if (intent?.action != ACTION_STATUS) return
         when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                @Suppress("DEPRECATION")
-                val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                val confirm = if (Build.VERSION.SDK_INT >= 33) {
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                }
                 if (confirm != null) startActivity(confirm)
             }
             // On success the system restarts us as the new version; this rarely gets to run.
             PackageInstaller.STATUS_SUCCESS -> {
                 WatchUpdate.apkFile(this).delete()
+                hideActions()
                 text.text = getString(R.string.update_done)
             }
             else -> {
                 committed = false
                 stopped = true
                 text.text = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: getString(R.string.update_failed)
+                retryButton.visibility = View.VISIBLE
+                settingsButton.visibility = if (!packageManager.canRequestPackageInstalls()) View.VISIBLE else View.GONE
             }
         }
     }
 
     companion object {
         private const val ACTION_STATUS = "com.obsidianscout.obsidianscout_app.wear.INSTALL_STATUS"
+        private const val STATE_COMMITTED = "committed"
+        private const val STATE_STOPPED = "stopped"
     }
 }
