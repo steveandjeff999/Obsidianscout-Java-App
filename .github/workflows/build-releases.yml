@@ -481,6 +481,7 @@ jobs:
       - name: Dispatch & Monitor Parallel Apple Builds (With Stalled-Sibling Takeover)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TARGET_REF: ${{ needs.auto-tag.outputs.new_tag }}
           SEMVER: ${{ needs.auto-tag.outputs.semver }}
           BUILD_NUMBER: ${{ needs.auto-tag.outputs.build_number }}

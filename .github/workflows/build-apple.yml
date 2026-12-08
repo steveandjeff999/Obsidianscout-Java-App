@@ -119,6 +119,7 @@ jobs:
         if: inputs.target != 'both' && inputs.release_run_id != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           MY_TARGET: ${{ inputs.target }}
           REL_ID: ${{ inputs.release_run_id }}
         run: |
