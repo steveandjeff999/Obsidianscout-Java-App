@@ -56,5 +56,20 @@ void main() {
       expect(pick(AppInstallSource.githubApk), 'app-release.apk');
       expect(pick(AppInstallSource.store), isNull);
     });
+
+    test('the phone never picks the watch app, and the watch picker only picks it', () {
+      final wearOnly = [
+        {'name': 'wear-release.apk'},
+        {'name': 'checksums.txt'},
+      ];
+      expect(AppUpdateService.pickAsset(wearOnly, AppInstallSource.githubApk), isNull);
+      final both = [
+        {'name': 'wear-release.apk'},
+        ...assets,
+      ];
+      expect(AppUpdateService.pickAsset(both, AppInstallSource.githubApk)?['name'], 'app-release.apk');
+      expect(AppUpdateService.pickWearAsset(both)?['name'], 'wear-release.apk');
+      expect(AppUpdateService.pickWearAsset(assets), isNull);
+    });
   });
 }

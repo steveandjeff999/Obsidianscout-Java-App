@@ -18,6 +18,8 @@ object WearRelay {
     const val PATH = "/obsidianscout/next-matches"
     const val HELLO = "/obsidianscout/hello"
     const val BYE = "/obsidianscout/bye"
+    /** The watch app's Refresh button: send the summary now, even with no tile or complication in use. */
+    const val REFRESH = "/obsidianscout/refresh"
     private const val ACTIVE = "wear_relay_active"
     private const val LAST = "wear_relay_last"
 
@@ -51,9 +53,12 @@ object WearRelay {
         return o.put("matches", arr).put("generatedAt", snapshot.generatedAt)
     }
 
-    /** Sends the summary when it changed since the last send. Safe to call often; does nothing without a paired watch. */
-    fun push(context: Context) {
-        if (!active(context)) return
+    /**
+     * Sends the summary when it changed since the last send. Safe to call often; does nothing without a paired watch.
+     * [force] sends even when no tile or complication is in use (the watch app asked).
+     */
+    fun push(context: Context, force: Boolean = false) {
+        if (!force && !active(context)) return
         val app = context.applicationContext
         val json = summary(WidgetPrefs.snapshot(app), System.currentTimeMillis() / 1000).toString()
         val prefs = WidgetPrefs.of(app)
@@ -80,6 +85,12 @@ class WearRelayListenerService : WearableListenerService() {
                 WidgetPrefs.of(this).edit().remove("wear_relay_last").apply()
                 WearRelay.push(this)
                 WidgetScheduler.ensurePeriodic(this)
+                WidgetPollReceiver.triggerNow(this)
+            }
+            WearRelay.REFRESH -> {
+                WidgetPrefs.of(this).edit().remove("wear_relay_last").apply()
+                WearRelay.push(this, force = true)
+                // Fetch fresh data too; when it lands, it reaches the watch if a tile or complication is in use.
                 WidgetPollReceiver.triggerNow(this)
             }
             WearRelay.BYE -> {

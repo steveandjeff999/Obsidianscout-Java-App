@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/app_update_service.dart';
 import '../widgets/app_update_dialog.dart';
+import '../widgets/watch_install_card.dart';
 import '../services/auth_storage_service.dart';
 import '../services/biometric_auth_service.dart';
 import '../services/gamepad_service.dart';
@@ -90,6 +91,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// Only GitHub (non-store) release installs update themselves, so only they get the update card.
   bool _canSelfUpdate = false;
   bool _isCheckingForUpdate = false;
+  /// Bumped when Settings is shown again, so the watch card looks for watches again.
+  int _watchRefresh = 0;
   late final TextEditingController _customFontController;
 
   @override
@@ -149,6 +152,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void didUpdateWidget(covariant SettingsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isVisible && !oldWidget.isVisible) {
+      _watchRefresh++;
       _loadServerApiLevel(force: true);
       _loadCacheSummary();
       _loadSessions();
@@ -3252,6 +3256,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 16),
           ],
+
+          // Send the Wear OS app to a paired watch (Android, shown only while a watch is connected)
+          WatchInstallCard(refreshToken: _watchRefresh),
 
           // Account & Logout Card
           ObsidianGlassCard(

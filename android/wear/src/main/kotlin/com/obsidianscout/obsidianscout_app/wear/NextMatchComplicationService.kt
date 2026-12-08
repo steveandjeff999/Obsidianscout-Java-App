@@ -6,12 +6,21 @@ import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.CountDownTimeReference
 import androidx.wear.watchface.complications.data.LongTextComplicationData
 import androidx.wear.watchface.complications.data.PlainComplicationText
+import androidx.wear.watchface.complications.data.RangedValueComplicationData
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.data.TimeDifferenceComplicationText
 import androidx.wear.watchface.complications.data.TimeDifferenceStyle
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
 import java.time.Instant
+
+/** Tap action for every complication: opens the app. */
+internal fun openAppIntent(c: Context): PendingIntent = PendingIntent.getActivity(
+    c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE,
+)
 
 /** Complication: next match label, with a live countdown the watch face keeps ticking on its own. */
 class NextMatchComplicationService : SuspendingComplicationDataSourceService() {
@@ -22,10 +31,18 @@ class NextMatchComplicationService : SuspendingComplicationDataSourceService() {
             TimeDifferenceComplicationText.Builder(TimeDifferenceStyle.SHORT_SINGLE_UNIT, CountDownTimeReference(Instant.ofEpochSecond(start))).build()
         else plain("")
         val desc = plain("Next match $label")
+        val tap = openAppIntent(this)
         return when (type) {
-            ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(plain(label), desc).setTitle(countdown).build()
+            ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(plain(label), desc).setTitle(countdown).setTapAction(tap).build()
             ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(plain(if (opponents.isEmpty()) label else "$label vs $opponents"), desc)
-                .setTitle(countdown).build()
+                .setTitle(countdown).setTapAction(tap).build()
+            // The ring fills over the last hour before the match. It's set when drawn; the watch asks again every
+            // 5 minutes (UPDATE_PERIOD_SECONDS), so it moves in 5-minute steps.
+            ComplicationType.RANGED_VALUE -> {
+                val minsLeft = if (start > 0) ((start - System.currentTimeMillis() / 1000) / 60f).coerceIn(0f, 60f) else 60f
+                RangedValueComplicationData.Builder(60f - minsLeft, 0f, 60f, desc)
+                    .setText(plain(label)).setTitle(countdown).setTapAction(tap).build()
+            }
             else -> null
         }
     }

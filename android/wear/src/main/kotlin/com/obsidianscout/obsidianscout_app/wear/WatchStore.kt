@@ -9,7 +9,14 @@ import org.json.JSONObject
 
 data class WatchMatch(val label: String, val alliance: String, val start: Long, val partners: List<String>, val opponents: List<String>)
 
-data class WatchSummary(val signedOut: Boolean, val teamNumber: Int, val event: String?, val matches: List<WatchMatch>) {
+data class WatchSummary(
+    val signedOut: Boolean,
+    val teamNumber: Int,
+    val event: String?,
+    val matches: List<WatchMatch>,
+    /** When the phone made this summary (epoch seconds), 0 if unknown. */
+    val generatedAt: Long = 0,
+) {
     /** Our next match that hasn't started more than 3 minutes ago (the phone's list can be up to 15 minutes old). */
     fun next(nowSeconds: Long): WatchMatch? = matches.firstOrNull { it.start == 0L || it.start + 180 > nowSeconds }
 
@@ -25,7 +32,7 @@ data class WatchSummary(val signedOut: Boolean, val teamNumber: Int, val event: 
                 fun strs(k: String) = m.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
                 WatchMatch(m.optString("label"), m.optString("alliance"), m.optLong("start"), strs("partners"), strs("opponents"))
             }
-            return WatchSummary(false, o.optInt("teamNumber"), o.optString("event").takeIf { it.isNotEmpty() }, list)
+            return WatchSummary(false, o.optInt("teamNumber"), o.optString("event").takeIf { it.isNotEmpty() }, list, o.optLong("generatedAt"))
         }
     }
 }
@@ -34,7 +41,9 @@ data class WatchSummary(val signedOut: Boolean, val teamNumber: Int, val event: 
 object WatchStore {
     private const val FILE = "obsidian_wear"
     private const val JSON = "summary"
-    private const val TILE_ON = "tile_on"
+    private const val TILE_ON = "tile_on" // the next-match tile, from before there were several tiles
+    private const val TILES = "tiles"
+    private const val REMINDERS = "reminders"
     private const val COMPLICATIONS = "complications"
 
     private fun prefs(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -43,13 +52,54 @@ object WatchStore {
 
     fun save(c: Context, json: String) {
         prefs(c).edit().putString(JSON, json).apply()
-        TileService.getUpdater(c).requestUpdate(NextMatchTileService::class.java)
-        ComplicationDataSourceUpdateRequester.create(c, ComponentName(c, NextMatchComplicationService::class.java)).requestUpdateAll()
+        redraw(c)
+        MatchReminder.schedule(c)
+        listener?.invoke()
     }
 
-    fun tileAdded(c: Context, on: Boolean) {
-        prefs(c).edit().putBoolean(TILE_ON, on).apply()
+    /** Set by the open app screen so it redraws when the phone sends something new. */
+    @Volatile var listener: (() -> Unit)? = null
+
+    /** Redraws every tile and complication from the stored summary. */
+    fun redraw(c: Context) {
+        val updater = TileService.getUpdater(c)
+        updater.requestUpdate(NextMatchTileService::class.java)
+        updater.requestUpdate(ScheduleTileService::class.java)
+        for (cls in listOf(NextMatchComplicationService::class.java, MatchesLeftComplicationService::class.java)) {
+            ComplicationDataSourceUpdateRequester.create(c, ComponentName(c, cls)).requestUpdateAll()
+        }
+    }
+
+    /** [tile] names the tile ("next", "schedule"); the phone keeps sending while any tile or complication is in use. */
+    fun tileAdded(c: Context, tile: String, on: Boolean) {
+        val tiles = prefs(c).getStringSet(TILES, emptySet())!!.toMutableSet()
+        if (on) tiles += tile else tiles -= tile
+        prefs(c).edit().putStringSet(TILES, tiles).remove(TILE_ON).apply()
         sayHelloOrBye(c)
+    }
+
+    fun remindersOn(c: Context) = prefs(c).getBoolean(REMINDERS, false)
+
+    fun setReminders(c: Context, on: Boolean) {
+        prefs(c).edit().putBoolean(REMINDERS, on).apply()
+        MatchReminder.schedule(c)
+        sayHelloOrBye(c) // reminders need fresh times from the phone too
+    }
+
+    /** Asks the phone to send its latest summary now (the open app's Refresh button). */
+    fun requestRefresh(c: Context) {
+        val app = c.applicationContext
+        Wearable.getNodeClient(app).connectedNodes.addOnSuccessListener { nodes ->
+            nodes.forEach { Wearable.getMessageClient(app).sendMessage(it.id, "/obsidianscout/refresh", ByteArray(0)) }
+        }
+        pullLatest(app)
+    }
+
+    /** Whether the phone is connected right now. */
+    fun phoneConnected(c: Context, done: (Boolean) -> Unit) {
+        Wearable.getNodeClient(c.applicationContext).connectedNodes
+            .addOnSuccessListener { done(it.isNotEmpty()) }
+            .addOnFailureListener { done(false) }
     }
 
     fun complication(c: Context, id: Int, on: Boolean) {
@@ -61,24 +111,27 @@ object WatchStore {
 
     private fun sayHelloOrBye(c: Context) {
         val p = prefs(c)
-        val inUse = p.getBoolean(TILE_ON, false) || p.getStringSet(COMPLICATIONS, emptySet())!!.isNotEmpty()
+        val inUse = p.getBoolean(TILE_ON, false) || p.getStringSet(TILES, emptySet())!!.isNotEmpty() ||
+            p.getStringSet(COMPLICATIONS, emptySet())!!.isNotEmpty() || p.getBoolean(REMINDERS, false)
         val path = if (inUse) "/obsidianscout/hello" else "/obsidianscout/bye"
         val app = c.applicationContext
         Wearable.getNodeClient(app).connectedNodes.addOnSuccessListener { nodes ->
             nodes.forEach { Wearable.getMessageClient(app).sendMessage(it.id, path, ByteArray(0)) }
         }
-        if (inUse) {
-            // Pick up whatever the phone already sent before this watch asked.
-            Wearable.getDataClient(app).dataItems.addOnSuccessListener { items ->
-                try {
-                    items.forEach { item ->
-                        if (item.uri.path == "/obsidianscout/next-matches") {
-                            com.google.android.gms.wearable.DataMapItem.fromDataItem(item).dataMap.getString("json")?.let { save(app, it) }
-                        }
+        // Pick up whatever the phone already sent before this watch asked.
+        if (inUse) pullLatest(app)
+    }
+
+    private fun pullLatest(app: Context) {
+        Wearable.getDataClient(app).dataItems.addOnSuccessListener { items ->
+            try {
+                items.forEach { item ->
+                    if (item.uri.path == "/obsidianscout/next-matches") {
+                        com.google.android.gms.wearable.DataMapItem.fromDataItem(item).dataMap.getString("json")?.let { save(app, it) }
                     }
-                } finally {
-                    items.release() // the buffer holds native memory: free it even if reading an item fails
                 }
+            } finally {
+                items.release() // the buffer holds native memory: free it even if reading an item fails
             }
         }
     }

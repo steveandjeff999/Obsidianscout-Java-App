@@ -124,9 +124,11 @@ Future<bool> _verifyFileSha256(File file, String? expectedSha256) async {
   return digest.toString().toLowerCase() == normalized;
 }
 
+/// [subfolder] keeps a download apart from the app's own update packages (the watch app uses 'wear').
 Future<String> downloadPackage(
   AppUpdateInfo update, {
   void Function(int received, int total)? onProgress,
+  String? subfolder,
 }) async {
   _validateDownloadUrl(update.downloadUrl);
   // Every release publishes per-asset digests and checksums.txt; never run a package we can't verify.
@@ -135,8 +137,9 @@ Future<String> downloadPackage(
         'This update has no published SHA-256 checksum, so it can\'t be verified. Please try again later.');
   }
 
-  final root = await _updatesRoot();
   final sep = Platform.pathSeparator;
+  final updatesRoot = await _updatesRoot();
+  final root = subfolder == null ? updatesRoot : Directory('${updatesRoot.path}$sep$subfolder');
   final safeTag = update.tag.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
   final safeAssetName = update.assetName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
   final dir = Directory('${root.path}$sep$safeTag');
@@ -154,7 +157,8 @@ Future<String> downloadPackage(
   // Packages from older releases are no longer needed.
   if (await root.exists()) {
     await for (final entry in root.list()) {
-      if (entry is Directory && entry.path != dir.path) {
+      // Leave the watch app's folder alone when cleaning up the app's own packages.
+      if (entry is Directory && entry.path != dir.path && (subfolder != null || !_isSubfolder(entry))) {
         try {
           await entry.delete(recursive: true);
         } catch (_) {}
@@ -200,6 +204,8 @@ Future<String> downloadPackage(
     client.close();
   }
 }
+
+bool _isSubfolder(Directory d) => d.uri.pathSegments.where((s) => s.isNotEmpty).lastOrNull == 'wear';
 
 String packageDirOf(String packagePath) => File(packagePath).parent.path;
 

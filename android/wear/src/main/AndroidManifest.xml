@@ -2,14 +2,63 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-feature android:name="android.hardware.type.watch" />
+    <!-- Installs updates of this app that the phone sends (WatchUpdate.kt). The user allows it once on the watch. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Match reminders (MatchReminder.kt): a buzz, a notification, and re-arming after a reboot. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="false"
-        android:icon="@drawable/ic_match"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name">
 
         <!-- Needs the phone app: it is the only source of data. -->
         <meta-data android:name="com.google.android.wearable.standalone" android:value="false" />
+
+        <!-- The app screen: next match, schedule, refresh, reminders. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@android:style/Theme.DeviceDefault">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".ScheduleTileService"
+            android:exported="true"
+            android:label="@string/schedule_tile_label"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/ic_match" />
+        </service>
+
+        <service
+            android:name=".MatchesLeftComplicationService"
+            android:exported="true"
+            android:icon="@drawable/ic_match"
+            android:label="@string/matches_left_label"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT,LONG_TEXT" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="300" />
+        </service>
+
+        <receiver android:name=".MatchReminderReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".NextMatchTileService"
@@ -31,7 +80,7 @@
             <intent-filter>
                 <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
             </intent-filter>
-            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT,LONG_TEXT" />
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT,LONG_TEXT,RANGED_VALUE" />
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="300" />
         </service>
 
@@ -41,5 +90,28 @@
                 <data android:scheme="wear" android:host="*" android:path="/obsidianscout/next-matches" />
             </intent-filter>
         </service>
+
+        <!-- Phone-sent updates: receives the APK over a Data Layer channel... -->
+        <service android:name=".WatchUpdateService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
+                <data android:scheme="wear" android:host="*" android:path="/obsidianscout/wear-apk" />
+            </intent-filter>
+        </service>
+
+        <!-- ...and installs it. The phone opens this with RemoteActivityHelper once the APK is checked. -->
+        <activity
+            android:name=".InstallUpdateActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.DeviceDefault">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="obsidianscout-wear" android:host="install" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

@@ -87,6 +87,31 @@ class MainActivity : FlutterFragmentActivity(), GamepadsCompatibleActivity {
                 else -> result.notImplemented()
             }
         }
+        // Sends watch-app updates to a paired Wear OS watch (lib/services/watch_install_service.dart).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "obsidianscout/watch_install").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "status" -> Thread {
+                    val status = WatchInstaller.status(applicationContext)
+                    runOnUiThread { result.success(status) }
+                }.start()
+                "send" -> {
+                    val path = call.argument<String>("path")
+                    if (path == null) {
+                        result.error("bad_args", "path is required", null)
+                    } else {
+                        Thread {
+                            val sent = try {
+                                WatchInstaller.send(applicationContext, path)
+                            } catch (e: Exception) {
+                                mapOf("status" to "error", "message" to (e.message ?: "Couldn't send to the watch."))
+                            }
+                            runOnUiThread { result.success(sent) }
+                        }.start()
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
         // Saves app downloads to the shared Downloads folder (lib/services/file_download_io.dart).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "obsidianscout/downloads").setMethodCallHandler { call, result ->
             when (call.method) {

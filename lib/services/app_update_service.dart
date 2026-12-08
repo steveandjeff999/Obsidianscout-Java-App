@@ -180,6 +180,45 @@ class AppUpdateService {
     return null;
   }
 
+  /// The Wear OS app from the latest release, whatever version the phone app is, for sending to a paired watch
+  /// (watch_install_service.dart). The watch refuses one that isn't newer than what it has. Throws when GitHub
+  /// can't be reached or the release has no watch app.
+  Future<AppUpdateInfo> latestWearApk() async {
+    final release = await _latestRelease(throwOnError: true);
+    if (release == null) throw const AppUpdateCheckException('Could not reach GitHub. Check your connection.');
+    final tag = release['tag_name']?.toString() ?? '';
+    final assets = (release['assets'] as List? ?? const []).whereType<Map>().toList();
+    final asset = pickWearAsset(assets);
+    if (asset == null) {
+      throw AppUpdateCheckException('Release $tag has no Wear OS app.');
+    }
+    final assetName = asset['name'].toString();
+    return AppUpdateInfo(
+      tag: tag,
+      version: tag.replaceFirst(RegExp(r'^[vV]'), ''),
+      assetName: assetName,
+      downloadUrl: asset['browser_download_url'].toString(),
+      size: (asset['size'] as num?)?.toInt() ?? 0,
+      sha256: await _resolveAssetSha256(assets, asset, assetName),
+      notes: release['body']?.toString() ?? '',
+      releaseUrl: release['html_url']?.toString() ?? releasesUrl,
+      source: AppInstallSource.githubApk,
+    );
+  }
+
+  /// Downloads the watch app into its own folder, so it never replaces a pending phone update.
+  Future<String> downloadWearApk(AppUpdateInfo wear, {void Function(int received, int total)? onProgress}) =>
+      platform_updater.downloadPackage(wear, onProgress: onProgress, subfolder: 'wear');
+
+  @visibleForTesting
+  static Map? pickWearAsset(List<Map> assets) {
+    for (final a in assets) {
+      final name = a['name']?.toString().toLowerCase() ?? '';
+      if (name.endsWith('.apk') && name.contains('wear')) return a;
+    }
+    return null;
+  }
+
   /// Downloads the update package, reusing a finished download of the same release.
   Future<String> download(
     AppUpdateInfo update, {
@@ -287,7 +326,8 @@ class AppUpdateService {
 
     switch (source) {
       case AppInstallSource.githubApk:
-        return find((n) => n == 'app-release.apk') ?? find((n) => n.endsWith('.apk'));
+        // Never the watch app (wear-release.apk): it shares the phone app's package name and key.
+        return find((n) => n == 'app-release.apk') ?? find((n) => n.endsWith('.apk') && !n.contains('wear'));
       case AppInstallSource.githubMsix:
         return find((n) => n.endsWith('.msix')) ??
             find((n) => n.endsWith('.zip') && n.contains('win') && n.contains('msix'));

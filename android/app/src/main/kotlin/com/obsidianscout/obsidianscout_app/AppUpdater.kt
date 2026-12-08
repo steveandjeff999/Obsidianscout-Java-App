@@ -58,11 +58,12 @@ object AppUpdater {
         return digests(info.apkContentsSigners) + digests(history)
     }
 
-    private fun verifyApkSignature(activity: Activity, apkFile: File) {
+    /** Throws unless [apkFile] is this app's package, signed with this app's key. Also checks watch-app APKs (WatchInstaller.kt). */
+    internal fun verifyApkSignature(context: Context, apkFile: File) {
         if (!apkFile.isFile) {
             throw SecurityException("Update APK file not found")
         }
-        val pm = activity.packageManager
+        val pm = context.packageManager
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             PackageManager.GET_SIGNING_CERTIFICATES
         } else {
@@ -71,10 +72,10 @@ object AppUpdater {
         }
 
         val installedInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.getPackageInfo(activity.packageName, PackageManager.PackageInfoFlags.of(flags.toLong()))
+            pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(flags.toLong()))
         } else {
             @Suppress("DEPRECATION")
-            pm.getPackageInfo(activity.packageName, flags)
+            pm.getPackageInfo(context.packageName, flags)
         }
 
         val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -84,9 +85,9 @@ object AppUpdater {
             pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
         } ?: throw SecurityException("Unable to inspect downloaded APK signing certificates")
 
-        if (archiveInfo.packageName != activity.packageName) {
+        if (archiveInfo.packageName != context.packageName) {
             throw SecurityException(
-                "Downloaded APK package (${archiveInfo.packageName}) does not match installed app (${activity.packageName})"
+                "Downloaded APK package (${archiveInfo.packageName}) does not match installed app (${context.packageName})"
             )
         }
 

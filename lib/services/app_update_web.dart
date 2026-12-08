@@ -9,6 +9,7 @@ bool isArm64Build() => false;
 Future<String> downloadPackage(
   AppUpdateInfo update, {
   void Function(int received, int total)? onProgress,
+  String? subfolder,
 }) {
   throw UnsupportedError('App updates are not available on web');
 }

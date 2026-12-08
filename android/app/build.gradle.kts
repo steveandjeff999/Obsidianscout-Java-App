@@ -101,4 +101,6 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.11.2")
     // Wear OS relay (#49): sends the next-match summary to the watch app (android/wear).
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
+    // Opens the install screen on the watch after sending it a watch-app update (WatchInstaller.kt).
+    implementation("androidx.wear:wear-remote-interactions:1.1.0")
 }
