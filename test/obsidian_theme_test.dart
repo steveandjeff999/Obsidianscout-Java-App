@@ -19,6 +19,7 @@ void main() {
     expect(dark.colorScheme.primary, ObsidianTokens.dark.accent);
     expect(light.extension<ObsidianTokens>(), isNotNull);
     expect(light.textTheme.headlineMedium!.fontFamily, ObsidianTokens.fontSerif);
+    expect(ObsidianTokens.fontSans, 'IBM Plex Sans Devanagari');
     expect(light.textTheme.bodyMedium!.fontFamily, ObsidianTokens.fontSans);
   });
 
@@ -56,8 +57,18 @@ void main() {
   });
 
   test('font presets and custom font override theme typography', () {
-    ObsidianUITheme.setFont('roboto', '');
+    ObsidianUITheme.setFont('ibm-plex-sans-devanagari', '');
     var light = ObsidianUITheme.lightTheme;
+    expect(light.textTheme.bodyMedium!.fontFamily, 'IBM Plex Sans Devanagari');
+    expect(light.textTheme.headlineMedium!.fontFamily, 'IBM Plex Sans Devanagari');
+
+    ObsidianUITheme.setFont('ibm-plex-sans', '');
+    light = ObsidianUITheme.lightTheme;
+    expect(light.textTheme.bodyMedium!.fontFamily, 'IBM Plex Sans');
+    expect(light.textTheme.headlineMedium!.fontFamily, 'IBM Plex Sans');
+
+    ObsidianUITheme.setFont('roboto', '');
+    light = ObsidianUITheme.lightTheme;
     expect(light.textTheme.bodyMedium!.fontFamily, 'Roboto');
     expect(light.textTheme.headlineMedium!.fontFamily, 'Roboto');
 

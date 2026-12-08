@@ -13,6 +13,7 @@ import '../services/biometric_auth_service.dart';
 import '../services/gamepad_service.dart';
 import '../services/net/link_quality.dart';
 import '../theme/obsidian_ui_theme.dart';
+import '../widgets/adaptive_setting_row.dart';
 import '../widgets/obsidian_glass_card.dart';
 import '../widgets/obsidian_user_avatar.dart';
 import 'gamepad_settings_screen.dart';
@@ -778,21 +779,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.palette_rounded,
                             color: ObsidianUITheme.primaryAccent),
                         const SizedBox(width: 8),
-                        Text(
+                        Flexible(child: Text(
                           'Theme & Styling',
                           style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                               color: primaryTextColor),
-                        ),
+                        )),
                       ],
                     ),
                     ElevatedButton.icon(
@@ -824,11 +831,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       },
                     ),
                   ],
-                ),
+                )),
                 Divider(color: borderColor, height: 24),
 
                 // Theme Mode (Light / Dark / System)
-                Row(
+                AdaptiveSettingRow(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
@@ -861,6 +868,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       valueListenable: widget.apiService.themeNotifier,
                       builder: (context, currentMode, _) {
                         return DropdownButton<ThemeMode>(
+                          isExpanded: true,
                           value: currentMode,
                           dropdownColor:
                               ObsidianUITheme.getSurfaceColor(context),
@@ -873,13 +881,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           items: const [
                             DropdownMenuItem(
                                 value: ThemeMode.dark,
-                                child: Text('Dark Mode 🌙')),
+                                child: Text('Dark Mode')),
                             DropdownMenuItem(
                                 value: ThemeMode.light,
-                                child: Text('Light Mode ☀️')),
+                                child: Text('Light Mode')),
                             DropdownMenuItem(
                                 value: ThemeMode.system,
-                                child: Text('System Default ⚙️')),
+                                child: Text('System Default')),
                           ],
                           onChanged: (newMode) async {
                             if (newMode != null) {
@@ -952,6 +960,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   builder: (context, currentFontPreset, _) {
                     const presets = <String, String>{
                       'default': 'Default (Site Type)',
+                      'ibm-plex-sans-devanagari': 'IBM Plex Sans Devanagari',
                       'ibm-plex-sans': 'IBM Plex Sans',
                       'roboto': 'Roboto',
                       'system': 'System Default',
@@ -965,7 +974,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        AdaptiveSettingRow(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Expanded(
@@ -996,6 +1005,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                             const SizedBox(width: 12),
                             DropdownButton<String>(
+                              isExpanded: true,
                               value: safePreset,
                               dropdownColor:
                                   ObsidianUITheme.getSurfaceColor(context),
@@ -1160,14 +1170,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         color: ObsidianUITheme.getPrimaryAccent(context),
                         size: 20),
                     const SizedBox(width: 8),
-                    Text(
+                    Flexible(child: Text(
                       context.tr('settings.cb_title', 'Color Vision & Accessibility'),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                         color: primaryTextColor,
                       ),
-                    ),
+                    )),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -1184,7 +1194,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     final safeValue = profiles.containsKey(currentProfile)
                         ? currentProfile
                         : 'off';
-                    return Row(
+                    return AdaptiveSettingRow(
                       children: [
                         Expanded(
                           child: Column(
@@ -1218,6 +1228,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         const SizedBox(width: 12),
                         DropdownButton<String>(
+                          isExpanded: true,
                           value: safeValue,
                           dropdownColor:
                               ObsidianUITheme.getSurfaceColor(context),
@@ -1435,13 +1446,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           height: 2, color: ObsidianUITheme.primaryAccent),
                       items: const [
                         DropdownMenuItem(
-                            value: 'en', child: Text('English 🇺🇸')),
+                            value: 'en', child: Text('English')),
                         DropdownMenuItem(
-                            value: 'es', child: Text('Español 🇪🇸')),
+                            value: 'es', child: Text('Español')),
                         DropdownMenuItem(
-                            value: 'he', child: Text('עברית 🇮🇱')),
+                            value: 'he', child: Text('עברית')),
                         DropdownMenuItem(
-                            value: 'tr', child: Text('Türkçe 🇹🇷')),
+                            value: 'tr', child: Text('Türkçe')),
                       ],
                       onChanged: (newLang) {
                         if (newLang != null) {
@@ -1466,17 +1477,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Icon(Icons.devices_rounded,
                         color: ObsidianUITheme.primaryAccent),
                     const SizedBox(width: 8),
-                    Text(
+                    Flexible(child: Text(
                       'Interface & Layout Mode',
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                           color: primaryTextColor),
-                    ),
+                    )),
                   ],
                 ),
                 Divider(color: borderColor, height: 24),
-                Row(
+                AdaptiveSettingRow(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
@@ -1502,6 +1513,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       valueListenable: widget.apiService.uiModeNotifier,
                       builder: (context, currentMode, _) {
                         return DropdownButton<String>(
+                          isExpanded: true,
                           value: currentMode,
                           dropdownColor:
                               ObsidianUITheme.getSurfaceColor(context),
@@ -1939,17 +1951,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Icon(Icons.timer_outlined,
                         color: ObsidianUITheme.primaryAccent),
                     const SizedBox(width: 8),
-                    Text(
+                    Flexible(child: Text(
                       'Network Request Timeout',
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                           color: primaryTextColor),
-                    ),
+                    )),
                   ],
                 ),
                 Divider(color: borderColor, height: 24),
-                Row(
+                AdaptiveSettingRow(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
@@ -1981,6 +1993,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 : 6;
 
                         return DropdownButton<int>(
+                          isExpanded: true,
                           value: effectiveValue,
                           dropdownColor:
                               ObsidianUITheme.getSurfaceColor(context),
@@ -2768,7 +2781,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    OutlinedButton.icon(
+                    Flexible(child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: ObsidianUITheme.errorRed),
                         padding: const EdgeInsets.symmetric(
@@ -2780,10 +2793,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: const Icon(Icons.delete_sweep_rounded,
                           color: ObsidianUITheme.errorRed, size: 20),
                       label: Text(context.tr('graphs.clear_all'),
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                               color: ObsidianUITheme.errorRed,
                               fontWeight: FontWeight.bold)),
-                    ),
+                    )),
                   ],
                 ),
               ],
@@ -2801,13 +2815,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Icon(Icons.dns_rounded,
                         color: ObsidianUITheme.primaryAccent),
                     const SizedBox(width: 8),
-                    Text(
+                    Flexible(child: Text(
                       context.tr('login.server_url'),
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                           color: primaryTextColor),
-                    ),
+                    )),
                   ],
                 ),
                 Divider(color: borderColor, height: 24),
@@ -2856,13 +2870,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Icon(Icons.fingerprint_rounded,
                           color: ObsidianUITheme.primaryAccent),
                       const SizedBox(width: 8),
-                      Text(
+                      Flexible(child: Text(
                         'Passkey & Biometric Security',
                         style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                             color: primaryTextColor),
-                      ),
+                      )),
                     ],
                   ),
                   Divider(color: borderColor, height: 24),
@@ -3173,13 +3187,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Icon(Icons.system_update_rounded,
                           color: ObsidianUITheme.primaryAccent),
                       const SizedBox(width: 8),
-                      Text(
+                      Flexible(child: Text(
                         context.tr('app_update.settings_title', 'App Updates'),
                         style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                             color: primaryTextColor),
-                      ),
+                      )),
                     ],
                   ),
                   Divider(color: borderColor, height: 24),
@@ -3249,13 +3263,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Icon(Icons.person_pin_rounded,
                         color: ObsidianUITheme.primaryAccent),
                     const SizedBox(width: 8),
-                    Text(
+                    Flexible(child: Text(
                       context.tr('settings.account_session'),
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                           color: primaryTextColor),
-                    ),
+                    )),
                   ],
                 ),
                 Divider(color: borderColor, height: 24),
@@ -3304,7 +3318,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    ElevatedButton.icon(
+                    Flexible(child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor:
                             ObsidianUITheme.errorRed.withValues(alpha: 0.8),
@@ -3315,10 +3329,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: const Icon(Icons.logout_rounded,
                           color: Colors.white, size: 18),
                       label: Text(context.tr('settings.logout'),
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold)),
-                    ),
+                    )),
                   ],
                 ),
               ],

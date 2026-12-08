@@ -25,6 +25,9 @@ class ObsidianGlassAppBar extends StatelessWidget implements PreferredSizeWidget
     final borderColor = ObsidianUITheme.getBorderColor(context);
     final titleColor = ObsidianUITheme.getPrimaryTextColor(context);
 
+    // Phones under ~420pt wide (iPhone 13/14/15 are 390pt) get a tighter bar so the title isn't squeezed.
+    final narrow = MediaQuery.sizeOf(context).width < 420;
+
     final statusColor = isOnline
         ? ObsidianUITheme.successGreen
         : ObsidianUITheme.warningOrange;
@@ -32,8 +35,8 @@ class ObsidianGlassAppBar extends StatelessWidget implements PreferredSizeWidget
     return Container(
       padding: EdgeInsets.only(
         top: MediaQuery.of(context).padding.top + 6.0,
-        left: 16.0,
-        right: 16.0,
+        left: narrow ? 14.0 : 16.0,
+        right: narrow ? 4.0 : 16.0,
         bottom: 10.0,
       ),
       decoration: BoxDecoration(
@@ -112,7 +115,7 @@ class ObsidianGlassAppBar extends StatelessWidget implements PreferredSizeWidget
                   overflow: TextOverflow.ellipsis,
                   style: ObsidianTokens.serif(
                     base: TextStyle(color: titleColor, height: 1.15),
-                    size: 20.0,
+                    size: narrow ? 18.0 : 20.0,
                     weight: FontWeight.w600,
                   ),
                 ),
@@ -120,8 +123,17 @@ class ObsidianGlassAppBar extends StatelessWidget implements PreferredSizeWidget
             ),
           ),
           if (actions != null) ...[
-            const SizedBox(width: 8),
-            Row(mainAxisSize: MainAxisSize.min, children: actions!),
+            SizedBox(width: narrow ? 4 : 8),
+            IconButtonTheme(
+              data: IconButtonThemeData(
+                style: IconButton.styleFrom(
+                  visualDensity: narrow ? VisualDensity.compact : null,
+                  padding: narrow ? const EdgeInsets.all(6) : null,
+                  minimumSize: narrow ? const Size(40, 40) : null,
+                ),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: actions!),
+            ),
           ],
         ],
       ),

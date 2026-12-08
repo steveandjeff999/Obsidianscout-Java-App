@@ -60,10 +60,10 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
   static const Duration smooth = Duration(milliseconds: 250);
 
   // Font families.
-  static const String fontSans = 'IBM Plex Sans';
+  static const String fontSans = 'IBM Plex Sans Devanagari';
   static const String fontSerif = 'Newsreader';
   static const String fontMono = 'IBM Plex Mono';
-  static const List<String> fontFallback = ['Roboto', 'Noto Sans', 'Noto Sans Hebrew', 'Segoe UI'];
+  static const List<String> fontFallback = ['IBM Plex Sans', 'Roboto', 'Noto Sans', 'Noto Sans Hebrew', 'Segoe UI'];
   static const List<String> serifFallback = ['Georgia', 'Times New Roman', 'serif'];
 
   static String fontPreset = 'default';
@@ -72,8 +72,10 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
   /// Active sans/body font family (`null` means OS system default).
   static String? get activeSansFont {
     switch (fontPreset) {
-      case 'ibm-plex-sans':
+      case 'ibm-plex-sans-devanagari':
         return fontSans;
+      case 'ibm-plex-sans':
+        return 'IBM Plex Sans';
       case 'roboto':
         return 'Roboto';
       case 'system':

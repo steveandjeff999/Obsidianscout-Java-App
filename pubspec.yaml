@@ -137,9 +137,21 @@ flutter:
     - assets/images/field-images/2026/
     - assets/web/
 
-  # Site type system (SIL OFL): Newsreader titles, IBM Plex Sans text, IBM Plex Mono numbers.
-  # Sans and Newsreader are variable fonts; Flutter maps FontWeight to the wght axis.
+  # Site type system (SIL OFL): Newsreader titles, IBM Plex Sans Devanagari text, IBM Plex Mono numbers.
+  # IBM Plex Sans and Newsreader are variable fonts; Flutter maps FontWeight to the wght axis.
   fonts:
+    - family: IBM Plex Sans Devanagari
+      fonts:
+        - asset: assets/fonts/ibm-plex-sans-devanagari-300-normal.ttf
+          weight: 300
+        - asset: assets/fonts/ibm-plex-sans-devanagari-400-normal.ttf
+          weight: 400
+        - asset: assets/fonts/ibm-plex-sans-devanagari-500-normal.ttf
+          weight: 500
+        - asset: assets/fonts/ibm-plex-sans-devanagari-600-normal.ttf
+          weight: 600
+        - asset: assets/fonts/ibm-plex-sans-devanagari-700-normal.ttf
+          weight: 700
     - family: IBM Plex Sans
       fonts:
         - asset: assets/fonts/ibm-plex-sans-latin-wght-normal.ttf

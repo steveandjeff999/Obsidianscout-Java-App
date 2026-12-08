@@ -10,6 +10,7 @@ import '../models/slack_models.dart';
 import '../services/api_service.dart';
 import '../theme/obsidian_ui_theme.dart';
 import 'obsidian_feedback.dart';
+import 'adaptive_setting_row.dart';
 
 /// Admin Settings > Integrations > Slack: connect a workspace, pick channels and mentions, choose who sees the
 /// banners, and fix how Slack people map to team members. Same server routes as the web page (admin-slack.js).
@@ -739,7 +740,7 @@ class _SlackPreferenceTileState extends State<SlackPreferenceTile> {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return AdaptiveSettingRow(
       children: [
         Expanded(
           child: Column(
@@ -759,6 +760,7 @@ class _SlackPreferenceTileState extends State<SlackPreferenceTile> {
         ),
         const SizedBox(width: 12),
         DropdownButton<String>(
+          isExpanded: true,
           value: _value,
           onChanged: _loaded ? (v) => v == null ? null : _set(v) : null,
           items: [

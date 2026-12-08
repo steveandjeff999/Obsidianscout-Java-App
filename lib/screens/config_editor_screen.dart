@@ -1209,6 +1209,8 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
   bool get _supportsPoints => _activeKind == 'game';
   bool get _supportsPhases => _activeKind == 'game';
 
+  static const _editorFieldTypes = {'counter', 'number', 'rating', 'timer', 'checkbox', 'select', 'section', 'text', 'textarea', 'image'};
+
   String _canonicalizeFieldType(String? rawType) {
     if (rawType == null || rawType.isEmpty) return 'text';
     final t = rawType.toLowerCase().trim();
@@ -3037,6 +3039,10 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
                     const DropdownMenuItem(value: 'text', child: Text('TEXT (STATIC DISPLAY)')),
                     const DropdownMenuItem(value: 'textarea', child: Text('TEXTAREA (INPUT)')),
                     const DropdownMenuItem(value: 'image', child: Text('IMAGE (PHOTO UPLOAD)')),
+                    // A type this editor doesn't know (made on the website or by a newer version) stays listed,
+                    // so the dropdown has a valid value instead of failing to build.
+                    if (!_editorFieldTypes.contains(canonicalType))
+                      DropdownMenuItem(value: canonicalType, child: Text(canonicalType.toUpperCase())),
                   ],
                   onChanged: (val) {
                     if (val != null) {
