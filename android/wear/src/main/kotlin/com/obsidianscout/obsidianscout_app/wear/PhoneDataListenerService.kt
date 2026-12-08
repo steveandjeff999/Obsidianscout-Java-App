@@ -3,9 +3,10 @@ package com.obsidianscout.obsidianscout_app.wear
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
+import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 
-/** Stores each summary the phone sends and redraws the tile and complications. */
+/** Stores each summary the phone sends and redraws the tiles and complications; takes the phone's scouting replies. */
 class PhoneDataListenerService : WearableListenerService() {
     override fun onDataChanged(events: DataEventBuffer) {
         events.forEach { e ->
@@ -13,5 +14,11 @@ class PhoneDataListenerService : WearableListenerService() {
                 DataMapItem.fromDataItem(e.dataItem).dataMap.getString("json")?.let { WatchStore.save(this, it) }
             }
         }
+        // The phone is reachable: send any scouting entries it hasn't confirmed yet.
+        WatchScout.flush(this)
+    }
+
+    override fun onMessageReceived(event: MessageEvent) {
+        if (event.path == WatchScout.ACK_PATH) WatchScout.ack(this, String(event.data))
     }
 }

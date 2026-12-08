@@ -17,7 +17,7 @@ class MatchesLeftComplicationService : SuspendingComplicationDataSourceService()
 
     private fun build(type: ComplicationType, count: String, alliance: String): ComplicationData? {
         val desc = plain("$count matches left")
-        val tap = openAppIntent(this)
+        val tap = openAppIntent(this, "schedule")
         return when (type) {
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(plain(count), desc)
                 .setTitle(plain("left")).setTapAction(tap).build()

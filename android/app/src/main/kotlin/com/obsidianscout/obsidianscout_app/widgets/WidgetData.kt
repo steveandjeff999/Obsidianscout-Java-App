@@ -98,7 +98,10 @@ data class WChecklistList(val id: String, val title: String, val frequency: Stri
     val done get() = items.count { it.checked }
 }
 data class WRankRow(val team: Int, val rank: Int?, val projectedRank: Int?, val wins: Int, val losses: Int, val ties: Int, val rp: Double)
-data class WRankings(val ours: WRankRow?, val probTopSeeds: Double?, val top: List<WRankRow>, val qualsComplete: Boolean)
+data class WRankings(val ours: WRankRow?, val probTopSeeds: Double?, val top: List<WRankRow>, val qualsComplete: Boolean, val rankSource: String = "computed") {
+    /** Rank and record are the event's published rankings, not the server's own standings. */
+    val official get() = rankSource != "computed"
+}
 data class WChatGroup(val group: String, val unread: Int, val mentions: Int)
 data class WChat(val unread: Int, val mentions: Int, val groups: List<WChatGroup>)
 
@@ -248,6 +251,7 @@ class Snapshot private constructor(private val o: JSONObject?) {
             probTopSeeds = if (r.isNull("probTopSeeds")) null else r.optDouble("probTopSeeds"),
             top = r.optJSONArray("top").objects().map(::row),
             qualsComplete = r.optBoolean("qualsComplete", false),
+            rankSource = r.optString("rankSource", "computed"),
         )
     }
 

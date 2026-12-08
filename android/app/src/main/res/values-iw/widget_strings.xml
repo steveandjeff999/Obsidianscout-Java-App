@@ -68,6 +68,7 @@
     <string name="w_playoff">פלייאוף %1$d</string>
     <string name="w_rankings_pending">הדירוג יתחיל אחרי המשחק הראשון</string>
     <string name="w_final_rankings">סופי</string>
+    <string name="w_unofficial_rankings">לא רשמי</string>
     <string name="w_col_team">קבוצה</string>
     <string name="w_list_pre">לפני המשחק</string>
     <string name="w_list_field">על המגרש</string>

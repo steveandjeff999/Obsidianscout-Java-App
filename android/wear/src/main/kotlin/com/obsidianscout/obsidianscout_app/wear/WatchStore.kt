@@ -16,7 +16,25 @@ data class WatchSummary(
     val matches: List<WatchMatch>,
     /** When the phone made this summary (epoch seconds), 0 if unknown. */
     val generatedAt: Long = 0,
+    /** The whole summary, for the sections below (predictor, assignments, battery, checklist, rankings, chat, scout). */
+    val raw: JSONObject? = null,
 ) {
+    /**
+     * Whether this user may have [kind] (a widget name such as "predictor", or "scout"). The phone works this out
+     * from the user's role (WearRelay.kt) and sends only allowed sections. A phone app too old to say allows only
+     * the match tiles it always sent.
+     */
+    fun allowed(kind: String): Boolean {
+        if (signedOut || teamNumber == 0) return false
+        val access = raw?.optJSONObject("allowed") ?: return kind == "next_match" || kind == "schedule"
+        return access.optBoolean(kind, false)
+    }
+
+    /** A section of the summary, only when this user may have it. */
+    fun section(kind: String): JSONObject? = if (allowed(kind)) raw?.optJSONObject(kind) else null
+
+    val pendingUploads: Int get() = raw?.optInt("pendingUploads", 0) ?: 0
+
     /** Our next match that hasn't started more than 3 minutes ago (the phone's list can be up to 15 minutes old). */
     fun next(nowSeconds: Long): WatchMatch? = matches.firstOrNull { it.start == 0L || it.start + 180 > nowSeconds }
 
@@ -32,7 +50,7 @@ data class WatchSummary(
                 fun strs(k: String) = m.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
                 WatchMatch(m.optString("label"), m.optString("alliance"), m.optLong("start"), strs("partners"), strs("opponents"))
             }
-            return WatchSummary(false, o.optInt("teamNumber"), o.optString("event").takeIf { it.isNotEmpty() }, list, o.optLong("generatedAt"))
+            return WatchSummary(false, o.optInt("teamNumber"), o.optString("event").takeIf { it.isNotEmpty() }, list, o.optLong("generatedAt"), o)
         }
     }
 }
@@ -52,6 +70,7 @@ object WatchStore {
 
     fun save(c: Context, json: String) {
         prefs(c).edit().putString(JSON, json).apply()
+        WatchAccessGate.apply(c, summary(c))
         redraw(c)
         MatchReminder.schedule(c)
         listener?.invoke()
@@ -63,10 +82,9 @@ object WatchStore {
     /** Redraws every tile and complication from the stored summary. */
     fun redraw(c: Context) {
         val updater = TileService.getUpdater(c)
-        updater.requestUpdate(NextMatchTileService::class.java)
-        updater.requestUpdate(ScheduleTileService::class.java)
-        for (cls in listOf(NextMatchComplicationService::class.java, MatchesLeftComplicationService::class.java)) {
-            ComplicationDataSourceUpdateRequester.create(c, ComponentName(c, cls)).requestUpdateAll()
+        WatchAccessGate.tiles.forEach { (cls, _) -> runCatching { updater.requestUpdate(cls) } }
+        WatchAccessGate.complications.forEach { (cls, _) ->
+            runCatching { ComplicationDataSourceUpdateRequester.create(c, ComponentName(c, cls)).requestUpdateAll() }
         }
     }
 

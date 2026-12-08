@@ -39,16 +39,17 @@ internal object TileKit {
             )
             .build()
 
-    /** Pads [content], fills the tile, and opens the app when tapped. */
-    fun frame(packageName: String, content: LayoutElementBuilders.LayoutElement): LayoutElementBuilders.LayoutElement {
+    /** Pads [content], fills the tile, and opens the app (at [section], if given) when tapped. */
+    fun frame(packageName: String, content: LayoutElementBuilders.LayoutElement, section: String? = null): LayoutElementBuilders.LayoutElement {
         val open = ModifiersBuilders.Clickable.Builder()
-            .setId("open")
+            .setId("open_${section ?: "home"}")
             .setOnClick(
                 ActionBuilders.LaunchAction.Builder()
                     .setAndroidActivity(
                         ActionBuilders.AndroidActivity.Builder()
                             .setPackageName(packageName)
                             .setClassName(MainActivity::class.java.name)
+                            .apply { if (section != null) addKeyToExtraMapping(MainActivity.EXTRA_SECTION, ActionBuilders.AndroidStringExtra.Builder().setValue(section).build()) }
                             .build()
                     )
                     .build()
@@ -116,7 +117,7 @@ class ScheduleTileService : TileService() {
                 }
             }
         }
-        return TileKit.frame(packageName, col.build())
+        return TileKit.frame(packageName, col.build(), "schedule")
     }
 
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) = TileKit.tile(layout())

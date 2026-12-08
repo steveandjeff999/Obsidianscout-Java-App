@@ -6,6 +6,16 @@
     <string name="schedule_tile_label">Match schedule</string>
     <string name="matches_left_label">Matches left</string>
     <string name="reminder_channel">Match reminders</string>
+    <string name="scout_label">Scout a match</string>
+    <string name="predictor_label">Predictor</string>
+    <string name="assignments_label">My assignments</string>
+    <string name="battery_label">Batteries</string>
+    <string name="checklist_label">Match checklist</string>
+    <string name="rankings_label">Rankings</string>
+    <string name="chat_label">Team chat</string>
+    <string name="rank_label">Our rank</string>
+    <string name="chat_unread_label">Unread chat</string>
+    <string name="assignments_left_label">Assignments left</string>
     <string name="update_none">No update waiting. Send one from the phone app: Settings, Wear OS watch.</string>
     <string name="update_current">The watch app is already up to date.</string>
     <string name="update_needs_permission">Allow ObsidianScout to install apps, then come back here.</string>

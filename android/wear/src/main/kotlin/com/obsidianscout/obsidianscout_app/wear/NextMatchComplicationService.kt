@@ -18,8 +18,10 @@ import android.content.Intent
 import java.time.Instant
 
 /** Tap action for every complication: opens the app. */
-internal fun openAppIntent(c: Context): PendingIntent = PendingIntent.getActivity(
-    c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE,
+internal fun openAppIntent(c: Context, section: String? = null): PendingIntent = PendingIntent.getActivity(
+    c, section?.hashCode() ?: 0,
+    Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply { section?.let { putExtra(MainActivity.EXTRA_SECTION, it) } },
+    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
 )
 
 /** Complication: next match label, with a live countdown the watch face keeps ticking on its own. */
@@ -31,7 +33,7 @@ class NextMatchComplicationService : SuspendingComplicationDataSourceService() {
             TimeDifferenceComplicationText.Builder(TimeDifferenceStyle.SHORT_SINGLE_UNIT, CountDownTimeReference(Instant.ofEpochSecond(start))).build()
         else plain("")
         val desc = plain("Next match $label")
-        val tap = openAppIntent(this)
+        val tap = openAppIntent(this, "matches")
         return when (type) {
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(plain(label), desc).setTitle(countdown).setTapAction(tap).build()
             ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(plain(if (opponents.isEmpty()) label else "$label vs $opponents"), desc)

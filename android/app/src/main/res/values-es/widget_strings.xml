@@ -68,6 +68,7 @@
     <string name="w_playoff">Eliminatoria %1$d</string>
     <string name="w_rankings_pending">La clasificación empieza tras el primer partido</string>
     <string name="w_final_rankings">Final</string>
+    <string name="w_unofficial_rankings">No oficial</string>
     <string name="w_col_team">Equipo</string>
     <string name="w_list_pre">Antes del partido</string>
     <string name="w_list_field">En el campo</string>

@@ -68,6 +68,7 @@
     <string name="w_playoff">Playoff %1$d</string>
     <string name="w_rankings_pending">Sıralama ilk maçtan sonra başlar</string>
     <string name="w_final_rankings">Kesin</string>
+    <string name="w_unofficial_rankings">Resmi değil</string>
     <string name="w_col_team">Takım</string>
     <string name="w_list_pre">Maç Öncesi</string>
     <string name="w_list_field">Sahada</string>

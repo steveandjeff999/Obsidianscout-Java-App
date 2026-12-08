@@ -660,7 +660,16 @@ class RankingsWidget : ObsidianWidget() {
                 val r = env.snapshot.rankings
                 val p = env.palette
                 Column(modifier = GlanceModifier.fillMaxSize()) {
-                    Header(env, R.drawable.fa_trophy, env.s(R.string.widget_rankings_label), if (r?.qualsComplete == true) env.s(R.string.w_final_rankings) else null)
+                    Header(
+                        env, R.drawable.fa_trophy, env.s(R.string.widget_rankings_label),
+                        when {
+                            r?.qualsComplete == true && r.official -> env.s(R.string.w_final_rankings)
+                            // Ranks worked out from played matches: tiebreakers can differ from the published list.
+                            r != null && !r.official && r.ours?.rank != null -> env.s(R.string.w_unofficial_rankings)
+                            r?.qualsComplete == true -> env.s(R.string.w_final_rankings)
+                            else -> null
+                        },
+                    )
                     val ours = r?.ours
                     if (r == null || (ours?.rank == null && ours?.projectedRank == null)) {
                         Message(env, R.drawable.fa_trophy, env.s(if (r == null) R.string.w_no_rankings else R.string.w_rankings_pending))

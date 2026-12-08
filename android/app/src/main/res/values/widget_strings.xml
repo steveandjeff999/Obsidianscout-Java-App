@@ -68,6 +68,8 @@
     <string name="w_playoff">Playoff %1$d</string>
     <string name="w_rankings_pending">Rankings start after the first match</string>
     <string name="w_final_rankings">Final</string>
+    <!-- Rankings widget header when the rank is worked out from played matches, not the published rankings. -->
+    <string name="w_unofficial_rankings">Unofficial</string>
     <string name="w_col_team">Team</string>
     <string name="w_list_pre">Pre-Match</string>
     <string name="w_list_field">On the Field</string>

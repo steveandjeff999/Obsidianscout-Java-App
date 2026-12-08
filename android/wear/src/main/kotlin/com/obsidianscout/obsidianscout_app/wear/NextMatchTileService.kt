@@ -27,7 +27,7 @@ class NextMatchTileService : TileService() {
                 if (m.opponents.isNotEmpty()) col.addContent(TileKit.text("vs " + m.opponents.joinToString(" "), 12f, TileKit.muted))
             }
         }
-        return TileKit.frame(packageName, col.build())
+        return TileKit.frame(packageName, col.build(), "matches")
     }
 
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) = TileKit.tile(layout())

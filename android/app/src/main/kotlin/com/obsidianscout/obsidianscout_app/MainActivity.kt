@@ -12,6 +12,8 @@ import com.obsidianscout.obsidianscout_app.widgets.WidgetAccessGate
 import com.obsidianscout.obsidianscout_app.widgets.WidgetScheduler
 import com.obsidianscout.obsidianscout_app.widgets.WidgetUpdater
 import com.obsidianscout.obsidianscout_app.widgets.WearRelay
+import com.obsidianscout.obsidianscout_app.widgets.WatchScoutInbox
+import com.obsidianscout.obsidianscout_app.widgets.WidgetPrefs
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -42,6 +44,29 @@ class MainActivity : FlutterFragmentActivity(), GamepadsCompatibleActivity {
                 // The app wrote a new snapshot: pass it on to a paired watch (#49).
                 "wearSync" -> {
                     WearRelay.push(applicationContext)
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        // Scouting on the watch (lib/services/watch_scout_bridge.dart): the form it shows, and the entries it sends.
+        val watchScout = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "obsidianscout/watch_scout")
+        // Entries arriving while the app runs: tell the app to upload them now.
+        WatchScoutInbox.onArrived = { runOnUiThread { watchScout.invokeMethod("entriesArrived", null) } }
+        watchScout.setMethodCallHandler { call, result ->
+            when (call.method) {
+                // The match scouting form for the watch; null clears it.
+                "setForm" -> {
+                    val json = call.argument<String>("json")
+                    WidgetPrefs.of(applicationContext).edit().apply {
+                        if (json.isNullOrEmpty()) remove(WearRelay.SCOUT_FORM) else putString(WearRelay.SCOUT_FORM, json)
+                    }.commit()
+                    WearRelay.push(applicationContext, force = true)
+                    result.success(true)
+                }
+                "takeEntries" -> result.success(WatchScoutInbox.pending(applicationContext))
+                "ackEntries" -> {
+                    WatchScoutInbox.remove(applicationContext, call.argument<List<String>>("ids").orEmpty())
                     result.success(true)
                 }
                 else -> result.notImplemented()
@@ -137,6 +162,11 @@ class MainActivity : FlutterFragmentActivity(), GamepadsCompatibleActivity {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun onDestroy() {
+        WatchScoutInbox.onArrived = null
+        super.onDestroy()
     }
 
     override fun dispatchGenericMotionEvent(motionEvent: MotionEvent): Boolean {
