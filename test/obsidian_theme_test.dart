@@ -18,7 +18,7 @@ void main() {
     expect(light.colorScheme.primary, ObsidianTokens.light.accent);
     expect(dark.colorScheme.primary, ObsidianTokens.dark.accent);
     expect(light.extension<ObsidianTokens>(), isNotNull);
-    expect(light.textTheme.headlineMedium!.fontFamily, ObsidianTokens.fontSerif);
+    expect(light.textTheme.headlineMedium!.fontFamily, ObsidianTokens.fontSans);
     expect(ObsidianTokens.fontSans, 'IBM Plex Sans Devanagari');
     expect(light.textTheme.bodyMedium!.fontFamily, ObsidianTokens.fontSans);
   });
@@ -90,9 +90,14 @@ void main() {
     expect(light.listTileTheme.titleTextStyle!.fontFamily, 'Curlz MT');
     expect(light.textTheme.bodyMedium!.fontFamilyFallback, contains('Curlz MT Regular'));
 
+    ObsidianUITheme.setFont('newsreader', '');
+    light = ObsidianUITheme.lightTheme;
+    expect(light.textTheme.bodyMedium!.fontFamily, ObsidianTokens.fontSerif);
+    expect(light.textTheme.headlineMedium!.fontFamily, ObsidianTokens.fontSerif);
+
     ObsidianUITheme.setFont('default', '');
     light = ObsidianUITheme.lightTheme;
     expect(light.textTheme.bodyMedium!.fontFamily, ObsidianTokens.fontSans);
-    expect(light.textTheme.headlineMedium!.fontFamily, ObsidianTokens.fontSerif);
+    expect(light.textTheme.headlineMedium!.fontFamily, ObsidianTokens.fontSans);
   });
 }

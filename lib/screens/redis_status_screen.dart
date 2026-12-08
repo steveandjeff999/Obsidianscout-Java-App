@@ -569,7 +569,7 @@ class _RedisStatusScreenState extends State<RedisStatusScreen> {
             const SizedBox(height: 12),
             Text(
               context.tr('redis.locked_title', 'SuperAdmin Access Required'),
-              style: const TextStyle(fontFamily: ObsidianTokens.fontSerif, fontSize: 20, fontWeight: FontWeight.w500),
+              style: TextStyle(fontFamily: ObsidianTokens.activeSerifFont, fontSize: 20, fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 8),
             Text(

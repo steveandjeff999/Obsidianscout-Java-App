@@ -1055,7 +1055,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 const SizedBox(height: 20),
                 Text(
                   'Team Chat is Disabled',
-                  style: TextStyle(fontFamily: ObsidianTokens.fontSerif, fontSize: 22, fontWeight: FontWeight.w500, color: primaryTextColor),
+                  style: TextStyle(fontFamily: ObsidianTokens.activeSerifFont, fontSize: 22, fontWeight: FontWeight.w500, color: primaryTextColor),
                 ),
                 const SizedBox(height: 10),
                 Text(

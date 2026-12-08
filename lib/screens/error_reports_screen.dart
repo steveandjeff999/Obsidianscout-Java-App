@@ -839,7 +839,7 @@ class _ErrorReportsScreenState extends State<ErrorReportsScreen> {
                 const SizedBox(height: 16.0),
                 Text(
                   'Superadmin Access Required',
-                  style: TextStyle(fontFamily: ObsidianTokens.fontSerif, fontSize: 20.0, fontWeight: FontWeight.w500,
+                  style: TextStyle(fontFamily: ObsidianTokens.activeSerifFont, fontSize: 20.0, fontWeight: FontWeight.w500,
                     color: textPrimary,
                   ),
                 ),
@@ -901,7 +901,7 @@ class _ErrorReportsScreenState extends State<ErrorReportsScreen> {
                 children: [
                   Text(
                     'Error & Bug Reports',
-                    style: TextStyle(fontFamily: ObsidianTokens.fontSerif, fontSize: 22.0, fontWeight: FontWeight.w500,
+                    style: TextStyle(fontFamily: ObsidianTokens.activeSerifFont, fontSize: 22.0, fontWeight: FontWeight.w500,
                       color: textPrimary,
                     ),
                   ),

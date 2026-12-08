@@ -495,7 +495,7 @@ class _MyAssignmentsScreenState extends State<MyAssignmentsScreen>
             children: [
               Text(
                 context.tr('my_assignments.title', 'My Assignments'),
-                style: TextStyle(fontFamily: ObsidianTokens.fontSerif, fontSize: 24, fontWeight: FontWeight.w500,
+                style: TextStyle(fontFamily: ObsidianTokens.activeSerifFont, fontSize: 24, fontWeight: FontWeight.w500,
                   color: ObsidianUITheme.getPrimaryTextColor(context),
                 ),
               ),
@@ -625,7 +625,7 @@ class _MyAssignmentsScreenState extends State<MyAssignmentsScreen>
           const SizedBox(height: 12),
           Text(
             targetTitle,
-            style: TextStyle(fontFamily: ObsidianTokens.fontSerif, fontSize: 20, fontWeight: FontWeight.w500,
+            style: TextStyle(fontFamily: ObsidianTokens.activeSerifFont, fontSize: 20, fontWeight: FontWeight.w500,
               color: ObsidianUITheme.getPrimaryTextColor(context),
             ),
           ),

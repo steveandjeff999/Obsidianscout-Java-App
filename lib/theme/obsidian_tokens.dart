@@ -124,12 +124,11 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
     return fontFallback;
   }
 
-  /// Active heading/serif font family (uses Newsreader on default, or follows chosen font).
-  static String? get activeSerifFont =>
-      fontPreset == 'default' ? fontSerif : activeSansFont;
+  /// Active heading/display font family (uses IBM Plex Sans Devanagari on default, or follows chosen font).
+  static String? get activeSerifFont => activeSansFont;
 
   static List<String> get activeSerifFallback =>
-      fontPreset == 'default' || fontPreset == 'newsreader' ? serifFallback : activeSansFallback;
+      fontPreset == 'newsreader' ? serifFallback : activeSansFallback;
 
   static const ObsidianTokens light = ObsidianTokens(
     ink: Color(0xFF1B1A17),

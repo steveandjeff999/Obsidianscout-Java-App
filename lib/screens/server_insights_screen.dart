@@ -265,7 +265,7 @@ class _ServerInsightsScreenState extends State<ServerInsightsScreen>
             Text(
               _t('locked_title', 'Superadmin Access Required'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: ObsidianTokens.fontSerif, fontSize: 20, fontWeight: FontWeight.w500,
+              style: TextStyle(fontFamily: ObsidianTokens.activeSerifFont, fontSize: 20, fontWeight: FontWeight.w500,
                 color: primaryText,
               ),
             ),
@@ -1076,7 +1076,7 @@ class _ServerInsightsScreenState extends State<ServerInsightsScreen>
                 Text(
                   value,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: ObsidianTokens.fontSerif, fontSize: 20, fontWeight: FontWeight.w500,
+                  style: TextStyle(fontFamily: ObsidianTokens.activeSerifFont, fontSize: 20, fontWeight: FontWeight.w500,
                       color: primaryText),
                 ),
                 const SizedBox(height: 2),
