@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'api_service.dart';
 import 'home_widget_service.dart';
+import 'watch_scout_bridge.dart';
 import '../models/slack_models.dart';
 import '../widgets/slack_banner_overlay.dart';
 
@@ -92,11 +93,37 @@ class FcmHelper {
       FirebaseMessaging.onBackgroundMessage(obsidianFcmBackgroundHandler);
       _messageSubscription?.cancel();
       _messageSubscription = FirebaseMessaging.onMessage.listen((message) {
-        if (message.data['type'] == 'widget_refresh') HomeWidgetService.instance.requestRefresh();
+        final type = message.data['type']?.toString();
+        if (type == 'widget_refresh') {
+          HomeWidgetService.instance.requestRefresh();
+          return;
+        }
         // The socket may be on another server than the one that made the export; MainShell drops repeats.
-        if (message.data['type'] == 'user_export') UserExportService.emit(Map<String, dynamic>.from(message.data));
+        if (type == 'user_export') UserExportService.emit(Map<String, dynamic>.from(message.data));
         // In the foreground the notification socket usually shows it first; the overlay skips ids it has shown.
-        if (message.data['type'] == 'slack') SlackBannerOverlay.show(_slackBannerFrom(message));
+        if (type == 'slack') {
+          final banner = _slackBannerFrom(message);
+          SlackBannerOverlay.show(banner);
+          final title = banner.author.isNotEmpty ? '${banner.channel} · ${banner.author}' : banner.channel;
+          unawaited(WatchScoutBridge.instance.notifyWatch(
+            id: banner.id.isNotEmpty ? 'slack:${banner.id}' : null,
+            title: title,
+            body: banner.text,
+            category: 'slack',
+          ));
+          return;
+        }
+        final title = message.notification?.title ?? message.data['title']?.toString() ?? '';
+        final body = message.notification?.body ?? message.data['body']?.toString() ?? '';
+        if (title.isNotEmpty || body.isNotEmpty) {
+          unawaited(WatchScoutBridge.instance.notifyWatch(
+            id: message.messageId,
+            title: title.isNotEmpty ? title : 'ObsidianScout',
+            body: body,
+            category: type ?? 'push',
+            section: type == 'chat' ? 'chat' : '',
+          ));
+        }
       });
 
       // Configure foreground notifications

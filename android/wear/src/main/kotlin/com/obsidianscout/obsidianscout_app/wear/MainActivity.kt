@@ -45,6 +45,11 @@ class MainActivity : Activity() {
         ui = WearUi(this)
         ui.install()
         section = intent?.getStringExtra(EXTRA_SECTION)?.let { if (it == "schedule" || it == "next_match") "matches" else it }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -181,14 +186,9 @@ class MainActivity : Activity() {
     private fun menu(s: WatchSummary, now: Long) {
         ui.body.addView(ui.space(6))
         if (s.allowed("scout")) {
-            val hasForm = WatchScout.form(this) != null
-            ui.body.addView(ui.button("Scout a match", WearUi.ACCENT, enabled = hasForm) {
+            ui.body.addView(ui.button("Scout accessory", WearUi.ACCENT) {
                 startActivity(Intent(this, ScoutActivity::class.java))
             })
-            if (!hasForm) ui.body.addView(ui.text("Open Scout on the phone once so it can send the form.", 11f, WearUi.MUTED))
-            val waiting = WatchScout.waiting(this)
-            if (waiting > 0) ui.body.addView(ui.text("$waiting entr${if (waiting == 1) "y" else "ies"} waiting for the phone", 11f, WearUi.AMBER))
-            WatchScout.lastProblem(this)?.let { ui.body.addView(ui.text(it, 11f, WearUi.RED)) }
         }
         if (s.allowed("schedule") || s.allowed("next_match")) {
             val up = upcoming(s, now).size

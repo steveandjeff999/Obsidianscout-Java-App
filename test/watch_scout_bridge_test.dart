@@ -1,8 +1,17 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obsidianscout_app/models/team_match_models.dart';
 import 'package:obsidianscout_app/services/watch_scout_bridge.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('obsidianscout/watch_scout');
+
+  tearDown(() {
+    debugDefaultTargetPlatformOverride = null;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+  });
   const now = 1000000;
   final config = {
     'title': 'Match form',
@@ -70,5 +79,40 @@ void main() {
     )!;
     final matches = form['matches'] as List;
     expect(matches.map((m) => m['key']), ['q1', 'q2']);
+  });
+
+  test('remoteActions parses incoming JSON actions from watch', () async {
+    final received = <Map<String, dynamic>>[];
+    final sub = WatchScoutBridge.instance.remoteActions.listen(received.add);
+    WatchScoutBridge.instance.handleRemoteActionMessage('{"action":"increment","fieldId":"auto_notes"}');
+    WatchScoutBridge.instance.handleRemoteActionMessage('not-json');
+    await Future<void>.delayed(Duration.zero);
+    await sub.cancel();
+
+    expect(received.length, 1);
+    expect(received.single['action'], 'increment');
+    expect(received.single['fieldId'], 'auto_notes');
+  });
+
+  test('sendRemoteState and notifyWatch deduplicate repeated payloads', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async {
+        calls.add(call);
+        return true;
+      },
+    );
+
+    await WatchScoutBridge.instance.sendRemoteState({'active': true, 'fieldIndex': 0});
+    await WatchScoutBridge.instance.sendRemoteState({'active': true, 'fieldIndex': 0});
+    await WatchScoutBridge.instance.sendRemoteState({'active': true, 'fieldIndex': 0}, force: true);
+    expect(calls.where((c) => c.method == 'sendRemoteState').length, 2);
+
+    await WatchScoutBridge.instance.notifyWatch(id: 'n1', title: 'Chat', body: 'Hello');
+    await WatchScoutBridge.instance.notifyWatch(id: 'n1', title: 'Chat', body: 'Hello');
+    await WatchScoutBridge.instance.notifyWatch(id: 'n2', title: 'Slack', body: 'World');
+    expect(calls.where((c) => c.method == 'notifyWatch').length, 2);
   });
 }

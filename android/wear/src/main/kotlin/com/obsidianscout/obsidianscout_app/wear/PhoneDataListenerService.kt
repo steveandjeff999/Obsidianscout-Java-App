@@ -19,6 +19,10 @@ class PhoneDataListenerService : WearableListenerService() {
     }
 
     override fun onMessageReceived(event: MessageEvent) {
-        if (event.path == WatchScout.ACK_PATH) WatchScout.ack(this, String(event.data))
+        when (event.path) {
+            WatchScout.ACK_PATH -> WatchScout.ack(this, String(event.data))
+            WatchScoutRemote.STATE_PATH -> WatchScoutRemote.onState(this, String(event.data))
+            WatchNotify.PATH -> WatchNotify.show(this, String(event.data))
+        }
     }
 }

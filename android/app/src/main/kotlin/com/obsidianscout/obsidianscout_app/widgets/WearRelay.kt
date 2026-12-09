@@ -27,10 +27,28 @@ object WearRelay {
     const val BYE = "/obsidianscout/bye"
     /** The watch app's Refresh button: send the summary now, even with no tile or complication in use. */
     const val REFRESH = "/obsidianscout/refresh"
+    const val SCOUT_REMOTE_STATE = "/obsidianscout/scout-remote/state"
+    const val SCOUT_REMOTE_ACTION = "/obsidianscout/scout-remote/action"
+    const val NOTIFY_PATH = "/obsidianscout/notify"
     private const val ACTIVE = "wear_relay_active"
     private const val LAST = "wear_relay_last"
     /** The match scouting form the app wrote for the watch (lib/services/watch_scout_bridge.dart). */
     const val SCOUT_FORM = "watch_scout_form_v1"
+
+    @Volatile
+    var onScoutRemoteAction: ((String) -> Unit)? = null
+
+    /** Sends a fire-and-forget message to all connected watches. */
+    fun sendMessageToWatches(context: Context, path: String, payload: String) {
+        val app = context.applicationContext
+        val bytes = payload.toByteArray()
+        runCatching {
+            Wearable.getNodeClient(app).connectedNodes.addOnSuccessListener { nodes ->
+                val messages = Wearable.getMessageClient(app)
+                nodes.forEach { node -> messages.sendMessage(node.id, path, bytes) }
+            }
+        }
+    }
 
     /** Widget kinds the watch has a tile or screen for, in the snapshot's `widgets` names. */
     private val KINDS = listOf("next_match", "schedule", "predictor", "assignments", "battery", "checklist", "rankings", "chat")
@@ -254,6 +272,9 @@ class WearRelayListenerService : WearableListenerService() {
                 runCatching {
                     Tasks.await(Wearable.getMessageClient(this).sendMessage(event.sourceNodeId, WatchScoutInbox.ACK_PATH, result.toByteArray()))
                 }
+            }
+            WearRelay.SCOUT_REMOTE_ACTION -> {
+                WearRelay.onScoutRemoteAction?.invoke(String(event.data))
             }
         }
     }

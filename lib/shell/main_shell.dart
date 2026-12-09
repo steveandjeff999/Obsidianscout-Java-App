@@ -24,6 +24,7 @@ import '../services/fcm_helper.dart';
 import '../services/home_widget_service.dart';
 import '../services/match_checklist_sync.dart';
 import '../services/notification_websocket_service.dart';
+import '../services/watch_scout_bridge.dart';
 import '../theme/obsidian_page_transitions.dart';
 import '../theme/obsidian_responsive.dart';
 import '../theme/obsidian_ui_theme.dart';
@@ -598,6 +599,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _wsNotificationService = NotificationWebSocketService(
       apiService: widget.apiService,
       onNotificationReceived: (groupName, title, body, sender) {
+        unawaited(WatchScoutBridge.instance.notifyWatch(
+          title: title,
+          body: body,
+          category: 'chat',
+          section: 'chat',
+        ));
         if (!mounted) return;
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -634,7 +641,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           ),
         );
       },
-      onSlackNotification: SlackBannerOverlay.show,
+      onSlackNotification: (banner) {
+        SlackBannerOverlay.show(banner);
+        final title = banner.author.isNotEmpty ? '${banner.channel} · ${banner.author}' : banner.channel;
+        unawaited(WatchScoutBridge.instance.notifyWatch(
+          id: banner.id.isNotEmpty ? 'slack:${banner.id}' : null,
+          title: title,
+          body: banner.text,
+          category: 'slack',
+        ));
+      },
     )..connect();
   }
 
@@ -647,11 +663,23 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final opened = e['opened'] == true;
     if (!opened && !_seenExportEvents.add('$jobId:$status')) return;
     if (status == 'failed') {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(context.tr('export.failed_retry', 'The data export failed. You can try again now.'))));
+      final msg = context.tr('export.failed_retry', 'The data export failed. You can try again now.');
+      unawaited(WatchScoutBridge.instance.notifyWatch(
+        id: 'export:$jobId:failed',
+        title: 'Export failed',
+        body: msg,
+        category: 'export',
+      ));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       return;
     }
     if (status != 'ready') return;
+    unawaited(WatchScoutBridge.instance.notifyWatch(
+      id: 'export:$jobId:ready',
+      title: e['title']?.toString() ?? context.tr('export.ready_title', 'Your data export is ready'),
+      body: 'Open ObsidianScout to download.',
+      category: 'export',
+    ));
     Future<void> download() async {
       final res = await widget.apiService.requestBytes(UserExportService.downloadPath(jobId));
       if (!mounted) return;

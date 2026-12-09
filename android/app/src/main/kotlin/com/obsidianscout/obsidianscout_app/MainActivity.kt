@@ -53,6 +53,7 @@ class MainActivity : FlutterFragmentActivity(), GamepadsCompatibleActivity {
         val watchScout = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "obsidianscout/watch_scout")
         // Entries arriving while the app runs: tell the app to upload them now.
         WatchScoutInbox.onArrived = { runOnUiThread { watchScout.invokeMethod("entriesArrived", null) } }
+        WearRelay.onScoutRemoteAction = { json -> runOnUiThread { watchScout.invokeMethod("remoteAction", json) } }
         watchScout.setMethodCallHandler { call, result ->
             when (call.method) {
                 // The match scouting form for the watch; null clears it.
@@ -62,6 +63,20 @@ class MainActivity : FlutterFragmentActivity(), GamepadsCompatibleActivity {
                         if (json.isNullOrEmpty()) remove(WearRelay.SCOUT_FORM) else putString(WearRelay.SCOUT_FORM, json)
                     }.commit()
                     WearRelay.push(applicationContext, force = true)
+                    result.success(true)
+                }
+                "sendRemoteState" -> {
+                    val json = call.argument<String>("json")
+                    if (json != null) {
+                        WearRelay.sendMessageToWatches(applicationContext, WearRelay.SCOUT_REMOTE_STATE, json)
+                    }
+                    result.success(true)
+                }
+                "notifyWatch" -> {
+                    val json = call.argument<String>("json")
+                    if (json != null) {
+                        WearRelay.sendMessageToWatches(applicationContext, WearRelay.NOTIFY_PATH, json)
+                    }
                     result.success(true)
                 }
                 "takeEntries" -> result.success(WatchScoutInbox.pending(applicationContext))
@@ -174,6 +189,7 @@ class MainActivity : FlutterFragmentActivity(), GamepadsCompatibleActivity {
 
     override fun onDestroy() {
         WatchScoutInbox.onArrived = null
+        WearRelay.onScoutRemoteAction = null
         super.onDestroy()
     }
 

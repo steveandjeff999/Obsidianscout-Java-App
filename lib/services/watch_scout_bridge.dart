@@ -32,6 +32,12 @@ class WatchScoutBridge {
   Timer? _poll;
   bool _importing = false;
   String? _lastForm;
+  String? _lastRemoteState;
+  final Map<String, DateTime> _recentNotifications = {};
+  final StreamController<Map<String, dynamic>> _remoteActions = StreamController<Map<String, dynamic>>.broadcast();
+
+  /// Live remote actions sent from the Wear OS scouting companion.
+  Stream<Map<String, dynamic>> get remoteActions => _remoteActions.stream;
 
   static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -39,7 +45,11 @@ class WatchScoutBridge {
     if (!supported || _api != null) return;
     _api = api;
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'entriesArrived') unawaited(importEntries());
+      if (call.method == 'entriesArrived') {
+        unawaited(importEntries());
+      } else if (call.method == 'remoteAction') {
+        handleRemoteActionMessage(call.arguments);
+      }
     });
     api.permissionsNotifier.addListener(publishFormSoon);
     api.dataSyncedNotifier.addListener(publishFormSoon);
@@ -53,6 +63,66 @@ class WatchScoutBridge {
   void dispose() {
     _poll?.cancel();
     _formDebounce?.cancel();
+  }
+
+  /// Parses an incoming remote-action JSON string from the watch and emits it on [remoteActions].
+  @visibleForTesting
+  void handleRemoteActionMessage(dynamic raw) {
+    if (raw is! String || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        _remoteActions.add(Map<String, dynamic>.from(decoded));
+      }
+    } catch (_) {}
+  }
+
+  /// Sends the live Match Scout state to connected watches (no-op on non-Android or when unchanged).
+  Future<void> sendRemoteState(Map<String, dynamic> state, {bool force = false}) async {
+    if (!supported) return;
+    final json = jsonEncode(state);
+    if (!force && json == _lastRemoteState) return;
+    _lastRemoteState = json;
+    try {
+      await _channel.invokeMethod('sendRemoteState', {'json': json});
+    } catch (e) {
+      debugPrint('[WatchScout] sendRemoteState failed: $e');
+    }
+  }
+
+  /// Forwards a phone notification to connected watches, deduplicating identical alerts within 5 seconds.
+  Future<void> notifyWatch({
+    required String title,
+    required String body,
+    String category = 'alert',
+    String section = '',
+    String? id,
+  }) async {
+    if (!supported) return;
+    final cleanTitle = title.trim();
+    final cleanBody = body.trim();
+    if (cleanTitle.isEmpty && cleanBody.isEmpty) return;
+
+    final key = id?.isNotEmpty == true ? id! : '$cleanTitle|$cleanBody';
+    final now = DateTime.now();
+    _recentNotifications.removeWhere((_, at) => now.difference(at) > const Duration(seconds: 30));
+    final prev = _recentNotifications[key];
+    if (prev != null && now.difference(prev) < const Duration(seconds: 5)) return;
+    _recentNotifications[key] = now;
+
+    try {
+      await _channel.invokeMethod('notifyWatch', {
+        'json': jsonEncode({
+          'id': key,
+          'title': cleanTitle,
+          'body': cleanBody,
+          'category': category,
+          'section': section,
+        }),
+      });
+    } catch (e) {
+      debugPrint('[WatchScout] notifyWatch failed: $e');
+    }
   }
 
   void publishFormSoon() {

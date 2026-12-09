@@ -9,6 +9,7 @@ import '../models/team_match_models.dart';
 import '../services/api_service.dart';
 import '../services/gamepad_service.dart';
 import '../services/scout_history_service.dart';
+import '../services/watch_scout_bridge.dart';
 import '../theme/obsidian_responsive.dart';
 import '../theme/obsidian_ui_theme.dart';
 import '../widgets/dynamic_field_widget.dart';
@@ -68,6 +69,9 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
   bool _isReviewing = false;
   final Map<String, dynamic> _formData = {};
   StreamSubscription<GamepadActionEvent>? _gamepadSubscription;
+  StreamSubscription<Map<String, dynamic>>? _watchRemoteSub;
+  int _watchFieldIndex = 0;
+  final List<({String fieldId, dynamic previousValue})> _watchUndoStack = [];
 
   // Assignment auto-advance: after a save, jump to the scout's next assignment.
   List<ScoutingAssignment> _assignments = [];
@@ -129,6 +133,7 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
     _loadSeasonCanvas();
     _loadPageData();
     _gamepadSubscription = GamepadService.instance.actionStream.listen(_handleGamepadAction);
+    _watchRemoteSub = WatchScoutBridge.instance.remoteActions.listen(_handleWatchRemoteAction);
   }
 
   @override
@@ -136,6 +141,8 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
     WidgetsBinding.instance.removeObserver(this);
     _draftSaveTimer?.cancel();
     _gamepadSubscription?.cancel();
+    _watchRemoteSub?.cancel();
+    unawaited(WatchScoutBridge.instance.sendRemoteState({'active': false}));
     super.dispose();
   }
 
@@ -288,6 +295,9 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
     if (widget.isVisible && !oldWidget.isVisible) {
       _loadSeasonCanvas();
       _loadPageData();
+      _publishWatchRemoteState(force: true);
+    } else if (!widget.isVisible && oldWidget.isVisible) {
+      unawaited(WatchScoutBridge.instance.sendRemoteState({'active': false}));
     }
   }
 
@@ -1183,6 +1193,189 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
     }
   }
 
+  static const Set<String> _watchInteractiveTypes = {
+    'counter',
+    'number',
+    'stepper',
+    'slider',
+    'range',
+    'rating',
+    'stars',
+    'boolean',
+    'toggle',
+    'checkbox',
+    'select',
+    'dropdown',
+    'radio',
+    'choice',
+  };
+
+  List<ScoutingFieldModel> _watchInteractiveFields() {
+    final fields = _config?.fields ?? const <ScoutingFieldModel>[];
+    final interactive = fields.where((f) => _watchInteractiveTypes.contains(f.type.toLowerCase())).toList();
+    if (interactive.isEmpty) return const [];
+    final inPhase = interactive.where((f) => (f.phase ?? '').toLowerCase() == _activeTab.toLowerCase()).toList();
+    return inPhase.isNotEmpty ? inPhase : interactive;
+  }
+
+  void _pushWatchUndo(String fieldId) {
+    _watchUndoStack.add((fieldId: fieldId, previousValue: _formData[fieldId]));
+    if (_watchUndoStack.length > 15) _watchUndoStack.removeAt(0);
+  }
+
+  void _publishWatchRemoteState({bool force = false}) {
+    if (!mounted || !widget.isVisible || _config == null) {
+      unawaited(WatchScoutBridge.instance.sendRemoteState({'active': false}, force: force));
+      return;
+    }
+    final fields = _watchInteractiveFields();
+    if (fields.isEmpty) {
+      unawaited(WatchScoutBridge.instance.sendRemoteState({'active': false}, force: force));
+      return;
+    }
+    if (_watchFieldIndex < 0 || _watchFieldIndex >= fields.length) {
+      _watchFieldIndex = 0;
+    }
+    unawaited(WatchScoutBridge.instance.sendRemoteState({
+      'active': true,
+      'match': _selectedMatch?.displayLabel ?? '',
+      'team': _selectedTeam?.teamNumber ?? 0,
+      'phase': _activeTab,
+      'phases': const ['auto', 'teleop', 'endgame', 'postmatch'],
+      'fieldIndex': _watchFieldIndex,
+      'canUndo': _watchUndoStack.isNotEmpty,
+      'fields': [
+        for (final f in fields)
+          {
+            'id': f.id,
+            'label': f.label,
+            'type': f.type,
+            'value': _formData[f.id],
+            if (f.min != null) 'min': f.min,
+            if (f.max != null) 'max': f.max,
+            if (f.step != null) 'step': f.step,
+            if (f.options.isNotEmpty)
+              'options': [
+                for (final o in f.options) {'label': o.label, 'value': o.value}
+              ],
+          },
+      ],
+    }, force: force));
+  }
+
+  void _handleWatchRemoteAction(Map<String, dynamic> event) {
+    if (!mounted || !widget.isVisible) return;
+    final action = event['action']?.toString() ?? '';
+    if (action == 'sync') {
+      _publishWatchRemoteState(force: true);
+      return;
+    }
+
+    final fields = _watchInteractiveFields();
+    switch (action) {
+      case 'next_field':
+        if (fields.isEmpty) return;
+        setState(() => _watchFieldIndex = (_watchFieldIndex + 1) % fields.length);
+        _publishWatchRemoteState();
+        return;
+      case 'prev_field':
+        if (fields.isEmpty) return;
+        setState(() => _watchFieldIndex = (_watchFieldIndex - 1 + fields.length) % fields.length);
+        _publishWatchRemoteState();
+        return;
+      case 'next_phase':
+      case 'prev_phase':
+        final canvas = _useCanvas ? _canvasKey.currentState : null;
+        if (canvas != null) {
+          if (action == 'next_phase') {
+            canvas.nextPage();
+          } else {
+            canvas.previousPage();
+          }
+          setState(() => _watchFieldIndex = 0);
+          _publishWatchRemoteState();
+          return;
+        }
+        const tabs = ['auto', 'teleop', 'endgame', 'postmatch'];
+        final idx = tabs.indexOf(_activeTab);
+        final nextIdx = action == 'next_phase'
+            ? (idx + 1) % tabs.length
+            : (idx - 1 + tabs.length) % tabs.length;
+        setState(() {
+          _activeTab = tabs[nextIdx];
+          _watchFieldIndex = 0;
+        });
+        _publishWatchRemoteState();
+        return;
+      case 'undo':
+        if (_watchUndoStack.isEmpty) return;
+        final prev = _watchUndoStack.removeLast();
+        setState(() => _formData[prev.fieldId] = prev.previousValue);
+        _scheduleDraftSave();
+        _publishWatchRemoteState();
+        return;
+      case 'submit':
+        if (_isReviewing) {
+          Navigator.of(context).pop(true);
+        } else {
+          _submitData();
+        }
+        return;
+    }
+
+    if (fields.isEmpty) return;
+    final requestedId = event['fieldId']?.toString();
+    final field = (requestedId != null && requestedId.isNotEmpty)
+        ? fields.where((f) => f.id == requestedId).firstOrNull ?? fields[_watchFieldIndex.clamp(0, fields.length - 1)]
+        : fields[_watchFieldIndex.clamp(0, fields.length - 1)];
+    final kind = field.type.toLowerCase();
+
+    if (action == 'increment' || action == 'decrement') {
+      if (kind == 'boolean' || kind == 'toggle' || kind == 'checkbox') {
+        _pushWatchUndo(field.id);
+        final cur = _formData[field.id];
+        final boolVal = cur == true || cur == 1 || cur == 'true';
+        _onFieldChanged(field.id, !boolVal);
+        _publishWatchRemoteState();
+        return;
+      }
+      if ((kind == 'select' || kind == 'dropdown' || kind == 'radio' || kind == 'choice') && field.options.isNotEmpty) {
+        _pushWatchUndo(field.id);
+        final cur = _formData[field.id]?.toString() ?? '';
+        final i = field.options.indexWhere((o) => o.value == cur);
+        final next = action == 'increment'
+            ? (i + 1) % field.options.length
+            : (i - 1 + field.options.length) % field.options.length;
+        _onFieldChanged(field.id, field.options[next].value);
+        _publishWatchRemoteState();
+        return;
+      }
+      final minVal = field.min ?? (kind == 'rating' || kind == 'stars' ? 1 : 0);
+      final maxVal = (field.max != null && field.max! > minVal) ? field.max! : 999999;
+      final step = field.step ?? 1;
+      final curVal = (_formData[field.id] is num) ? (_formData[field.id] as num).toInt() : minVal;
+      final delta = action == 'increment' ? step : -step;
+      _pushWatchUndo(field.id);
+      _onFieldChanged(field.id, (curVal + delta).clamp(minVal, maxVal));
+      _publishWatchRemoteState();
+    } else if (action == 'toggle') {
+      _pushWatchUndo(field.id);
+      final cur = _formData[field.id];
+      final boolVal = cur == true || cur == 1 || cur == 'true';
+      _onFieldChanged(field.id, !boolVal);
+      _publishWatchRemoteState();
+    } else if ((action == 'cycle' || action == 'prev_option') && field.options.isNotEmpty) {
+      _pushWatchUndo(field.id);
+      final cur = _formData[field.id]?.toString() ?? '';
+      final i = field.options.indexWhere((o) => o.value == cur);
+      final next = action == 'cycle'
+          ? (i + 1) % field.options.length
+          : (i - 1 + field.options.length) % field.options.length;
+      _onFieldChanged(field.id, field.options[next].value);
+      _publishWatchRemoteState();
+    }
+  }
+
   GamepadBinding? _findGlobalActionBinding(GamepadActionType actionType, {String? targetValue}) {
     final activeProfile = GamepadService.instance.activeProfile;
     if (activeProfile == null || !activeProfile.enabled || !activeProfile.showTooltips) return null;
@@ -1781,6 +1974,9 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
 
   @override
   Widget build(BuildContext context) {
+    if (widget.isVisible) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _publishWatchRemoteState());
+    }
     if (_isLoading) {
       return Center(
         child: CircularProgressIndicator(color: ObsidianUITheme.primaryAccent),
