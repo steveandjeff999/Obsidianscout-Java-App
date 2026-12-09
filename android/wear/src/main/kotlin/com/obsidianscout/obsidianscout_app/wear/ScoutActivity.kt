@@ -25,7 +25,7 @@ import androidx.core.view.MotionEventCompat
  * - Phase switcher pill, field prev/next arrows, Undo button, and 2-tap Submit.
  */
 class ScoutActivity : Activity() {
-    private enum class BezelMode { VALUE, FIELD }
+    private enum class BezelMode { VALUE, FIELD, SCROLL }
 
     private lateinit var ui: WearUi
     private var state = RemoteScoutState()
@@ -65,24 +65,26 @@ class ScoutActivity : Activity() {
         handler.removeCallbacks(disarmSubmit)
     }
 
-    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
-        if (event.action == MotionEvent.ACTION_SCROLL &&
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (state.active &&
+            bezelMode != BezelMode.SCROLL &&
+            event.action == MotionEvent.ACTION_SCROLL &&
             event.isFromSource(InputDeviceCompat.SOURCE_ROTARY_ENCODER)
         ) {
-            val delta = -event.getAxisValue(MotionEventCompat.AXIS_SCROLL)
+            val axis = event.getAxisValue(MotionEventCompat.AXIS_SCROLL)
+            val raw = if (axis != 0f) axis else event.getAxisValue(MotionEvent.AXIS_SCROLL)
+            val delta = -raw
             rotaryAccum += delta
             if (rotaryAccum >= 0.5f) {
                 rotaryAccum = 0f
                 onRotaryStep(clockwise = true)
-                return true
             } else if (rotaryAccum <= -0.5f) {
                 rotaryAccum = 0f
                 onRotaryStep(clockwise = false)
-                return true
             }
             return true
         }
-        return super.onGenericMotionEvent(event)
+        return super.dispatchGenericMotionEvent(event)
     }
 
     private fun onRotaryStep(clockwise: Boolean) {
@@ -208,12 +210,18 @@ class ScoutActivity : Activity() {
         ui.body.addView(ui.row(prevBtn, posText, nextBtn))
 
         // Bezel mode toggle + Undo
-        val bezelBtn = ui.button(
-            if (bezelMode == BezelMode.VALUE) "Bezel: Value" else "Bezel: Field",
-            WearUi.BUTTON,
-        ) {
+        val bezelLabel = when (bezelMode) {
+            BezelMode.VALUE -> "Bezel: Value"
+            BezelMode.FIELD -> "Bezel: Field"
+            BezelMode.SCROLL -> "Bezel: Scroll"
+        }
+        val bezelBtn = ui.button(bezelLabel, WearUi.BUTTON) {
             buzz(light = true)
-            bezelMode = if (bezelMode == BezelMode.VALUE) BezelMode.FIELD else BezelMode.VALUE
+            bezelMode = when (bezelMode) {
+                BezelMode.VALUE -> BezelMode.FIELD
+                BezelMode.FIELD -> BezelMode.SCROLL
+                BezelMode.SCROLL -> BezelMode.VALUE
+            }
             render()
         }
         ui.body.addView(bezelBtn)
