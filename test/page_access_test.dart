@@ -394,5 +394,22 @@ void main() {
       expect(apiService.hasPageAccess('scout-history'), isTrue);
       expect(apiService.hasPageAccess('cache-manager'), isTrue);
     });
+
+    test('alliance-selection and alliances are not aliased to each other', () {
+      apiService.setCachedUserForTesting(UserModel(
+          id: '15', username: 'analytics_user', teamNumber: 1234, role: 'ANALYTICS'));
+
+      apiService.setCachedSettingsForTesting(AppSettingsModel(
+        analyticsPages: ['alliance-selection'],
+      ));
+      expect(apiService.hasPageAccess('alliance-selection'), isTrue);
+      expect(apiService.hasPageAccess('alliances'), isFalse);
+
+      apiService.setCachedSettingsForTesting(AppSettingsModel(
+        analyticsPages: ['alliances'],
+      ));
+      expect(apiService.hasPageAccess('alliances'), isTrue);
+      expect(apiService.hasPageAccess('alliance-selection'), isFalse);
+    });
   });
 }

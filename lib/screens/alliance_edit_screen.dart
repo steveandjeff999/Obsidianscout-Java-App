@@ -51,7 +51,9 @@ class _AllianceEditScreenState extends State<AllianceEditScreen> with SingleTick
   Map<String, dynamic>? get _mine =>
       jsonMaps(_alliance['members']).where((m) => jsonInt(m['teamNumber']) == _myTeam).firstOrNull;
 
-  bool get _canEdit => _mine?['status'] == 'ADMIN' || widget.apiService.isAdmin;
+  bool get _canEdit =>
+      widget.apiService.currentUser?.isSuperAdmin == true ||
+      (_mine?['status'] == 'ADMIN' && widget.apiService.isAdmin);
 
   @override
   void initState() {
@@ -525,7 +527,6 @@ class _AllianceEditScreenState extends State<AllianceEditScreen> with SingleTick
           '${e['ownerTeamNumber'] ?? ''}'.contains(q) ||
           '${e['matchNumber'] ?? ''}'.contains(q);
     }).toList();
-    final adminHere = _mine?['status'] == 'ADMIN';
     return PortedPageList(
       onRefresh: _loadData,
       isBarsVisible: false,
@@ -591,7 +592,11 @@ class _AllianceEditScreenState extends State<AllianceEditScreen> with SingleTick
                   const SizedBox(height: 6),
                   for (final kv in jsonMap(e['data']).entries.take(12))
                     PortedKeyValue(kv.key, kv.value is Map || kv.value is List ? jsonEncode(kv.value) : '${kv.value}'),
-                  if (adminHere || widget.apiService.isAdmin || jsonInt(e['ownerTeamNumber']) == _myTeam)
+                  if (_canEdit ||
+                      (widget.apiService.isAdmin && jsonInt(e['ownerTeamNumber']) == _myTeam) ||
+                      (jsonInt(e['ownerTeamNumber']) == _myTeam &&
+                          jsonStr(e['username']).isNotEmpty &&
+                          jsonStr(e['username']) == widget.apiService.currentUser?.username))
                     Wrap(spacing: 8, children: [
                       TextButton(onPressed: () => _editEntry(e), child: Text(context.tr('common.edit', 'Edit'))),
                       TextButton(

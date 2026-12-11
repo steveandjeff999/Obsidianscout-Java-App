@@ -3423,12 +3423,6 @@ class ApiService {
       candidatePages.add('config-editor');
     }
 
-    if (pageId == 'alliance-selection') {
-      candidatePages.add('alliances');
-    } else if (pageId == 'alliances') {
-      candidatePages.add('alliance-selection');
-    }
-
     if (pageId == 'graphs') {
       candidatePages.add('analytics');
     } else if (pageId == 'analytics') {
