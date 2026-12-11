@@ -1046,9 +1046,11 @@ class _CanvasLayoutEditorState extends State<CanvasLayoutEditor> {
 
     // Field binding
     if (type == 'field' || type == 'button' || type == 'value') {
-      final options = type == 'button'
+      final rawOptions = type == 'button'
           ? _placeable.where((f) => kCanvasButtonFieldTypes.contains(f.type.toLowerCase())).toList()
           : (type == 'field' ? _placeable.where((f) => f.id == el['fieldId'] || !placed.contains(f.id)).toList() : _placeable);
+      final seenFids = <String>{};
+      final options = rawOptions.where((f) => seenFids.add(f.id)).toList();
       rows.add(_dropdown<String>('Field', el['fieldId'] as String?, [for (final f in options) (f.id, '${canvasFieldLabel(f)} (${f.type})')], (v) {
         final f = v == null ? null : _fieldsById[v];
         _change(() {
@@ -1087,10 +1089,13 @@ class _CanvasLayoutEditorState extends State<CanvasLayoutEditor> {
         }, number: true));
         rows.add(const SizedBox(height: 10));
       } else if (action == 'set') {
-        if (field.type == 'select') {
-          rows.add(_dropdown<String>('Answer', '${el['value'] ?? ''}', [for (final o in field.options) (o.value, o.label.isNotEmpty ? o.label : o.value)],
+        final fType = field.type.toLowerCase();
+        if (fType == 'select' || fType == 'dropdown' || fType == 'radio') {
+          final seenOptVals = <String>{};
+          final uniqueOpts = field.options.where((o) => seenOptVals.add(o.value)).toList();
+          rows.add(_dropdown<String>('Answer', '${el['value'] ?? ''}', [for (final o in uniqueOpts) (o.value, o.label.isNotEmpty ? o.label : o.value)],
               (v) => _change(() => el['value'] = v)));
-        } else if (field.type == 'checkbox') {
+        } else if (fType == 'checkbox' || fType == 'boolean' || fType == 'toggle') {
           rows.add(_dropdown<String>('Set it to', '${el['value'] ?? 'true'}', const [('true', 'Yes (ticked)'), ('false', 'No (unticked)')],
               (v) => _change(() => el['value'] = v)));
         } else {

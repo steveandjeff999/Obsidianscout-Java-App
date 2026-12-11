@@ -18,6 +18,8 @@ class ScoutingFieldModel {
   final double? pointsPer;
   /// Timer fields only: "stopwatch" (total seconds) or "cycle" (average seconds per lap).
   final String? mode;
+  /// Any unmodeled JSON keys preserved across round-trips.
+  final Map<String, dynamic> extra;
 
   ScoutingFieldModel({
     required this.id,
@@ -35,6 +37,7 @@ class ScoutingFieldModel {
     this.doubleStep,
     this.pointsPer,
     this.mode,
+    this.extra = const {},
   });
 
   ScoutingFieldModel copyWith({
@@ -53,6 +56,7 @@ class ScoutingFieldModel {
     int? doubleStep,
     double? pointsPer,
     String? mode,
+    Map<String, dynamic>? extra,
     bool clearMin = false,
     bool clearMax = false,
     bool clearStep = false,
@@ -76,6 +80,7 @@ class ScoutingFieldModel {
       doubleStep: clearDoubleStep ? null : (doubleStep ?? this.doubleStep),
       pointsPer: clearPointsPer ? null : (pointsPer ?? this.pointsPer),
       mode: mode ?? this.mode,
+      extra: extra ?? this.extra,
     );
   }
 
@@ -116,6 +121,19 @@ class ScoutingFieldModel {
       }).toList();
     }
 
+    const knownKeys = {
+      'id', 'key', 'label', 'name', 'title', 'description', 'helpText',
+      'subtitle', 'type', 'fieldType', 'required', 'phase', 'placeholder',
+      'hint', 'defaultValue', 'default', 'options', 'min', 'max', 'step',
+      'doubleStep', 'double_step', 'pointsPer', 'points_per', 'mode',
+    };
+    final extra = <String, dynamic>{};
+    for (final entry in json.entries) {
+      if (!knownKeys.contains(entry.key)) {
+        extra[entry.key] = entry.value;
+      }
+    }
+
     final parsedType =
         json['type']?.toString() ?? json['fieldType']?.toString() ?? 'text';
     return ScoutingFieldModel(
@@ -136,11 +154,13 @@ class ScoutingFieldModel {
       pointsPer: (json['pointsPer'] as num?)?.toDouble() ??
           (json['points_per'] as num?)?.toDouble(),
       mode: json['mode']?.toString(),
+      extra: extra,
     );
   }
 
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = {
+      ...extra,
       'id': id,
       'label': label,
       'type': type,
@@ -253,6 +273,8 @@ class ScoutingConfigModel {
   /// Canvas layout for the match form, designed on the website. The app shows the classic form but must keep this
   /// as-is so saving the config from the app doesn't wipe the team's canvas (or its choice of the classic list).
   final Map<String, dynamic>? layout;
+  /// Any unmodeled top-level JSON keys preserved across round-trips.
+  final Map<String, dynamic> extra;
 
   ScoutingConfigModel({
     this.version = 1,
@@ -265,6 +287,7 @@ class ScoutingConfigModel {
     this.firstKey,
     this.eventCode,
     this.layout,
+    this.extra = const {},
   });
 
   ScoutingConfigModel copyWith({
@@ -278,6 +301,7 @@ class ScoutingConfigModel {
     String? firstKey,
     String? eventCode,
     Map<String, dynamic>? layout,
+    Map<String, dynamic>? extra,
     /// Removes the layout (so the season's default canvas applies again).
     bool clearLayout = false,
   }) {
@@ -293,6 +317,7 @@ class ScoutingConfigModel {
       firstKey: firstKey ?? this.firstKey,
       eventCode: eventCode ?? this.eventCode,
       layout: clearLayout ? null : (layout ?? this.layout),
+      extra: extra ?? this.extra,
     );
   }
 
@@ -300,15 +325,29 @@ class ScoutingConfigModel {
     List<ScoutingFieldModel> parsedFields = [];
     if (json['fields'] is List) {
       parsedFields = (json['fields'] as List)
-          .map((f) => ScoutingFieldModel.fromJson(f as Map<String, dynamic>))
+          .whereType<Map>()
+          .map((f) => ScoutingFieldModel.fromJson(Map<String, dynamic>.from(f)))
           .toList();
     }
 
     List<AnalyticsWidgetModel> parsedAnalytics = [];
     if (json['analytics'] is List) {
       parsedAnalytics = (json['analytics'] as List)
-          .map((a) => AnalyticsWidgetModel.fromJson(a as Map<String, dynamic>))
+          .whereType<Map>()
+          .map((a) => AnalyticsWidgetModel.fromJson(Map<String, dynamic>.from(a)))
           .toList();
+    }
+
+    const knownKeys = {
+      'version', 'title', 'fields', 'analytics', 'enable_robot_role_collection',
+      'enableRobotRoleCollection', 'tba_key', 'first_username', 'first_key',
+      'event_code', 'layout',
+    };
+    final extra = <String, dynamic>{};
+    for (final entry in json.entries) {
+      if (!knownKeys.contains(entry.key)) {
+        extra[entry.key] = entry.value;
+      }
     }
 
     return ScoutingConfigModel(
@@ -323,24 +362,20 @@ class ScoutingConfigModel {
       firstKey: json['first_key']?.toString(),
       eventCode: json['event_code']?.toString(),
       layout: json['layout'] is Map ? Map<String, dynamic>.from(json['layout'] as Map) : null,
+      extra: extra,
     );
   }
 
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = {
+      ...extra,
       'version': version,
       'title': title,
       'fields': fields.map((f) => f.toJson()).toList(),
     };
 
     if (analytics.isNotEmpty) {
-      data['analytics'] = analytics
-          .map((a) => {
-                'id': a.id,
-                'title': a.title,
-                'type': a.type,
-              })
-          .toList();
+      data['analytics'] = analytics.map((a) => a.toJson()).toList();
     }
 
     if (enableRobotRoleCollection) {
@@ -411,33 +446,58 @@ class AnalyticsWidgetModel {
   final String id;
   final String title;
   final String type; // "count", "avg", "sum", "bar", "score_total", "score_avg"
+  final String? fieldId;
   final double? value;
   final List<AnalyticsSeriesPointModel> series;
+  final Map<String, dynamic> extra;
 
   AnalyticsWidgetModel({
     required this.id,
     required this.title,
     required this.type,
+    this.fieldId,
     this.value,
     this.series = const [],
+    this.extra = const {},
   });
 
   factory AnalyticsWidgetModel.fromJson(Map<String, dynamic> json) {
     List<AnalyticsSeriesPointModel> parsedSeries = [];
     if (json['series'] is List) {
       parsedSeries = (json['series'] as List)
+          .whereType<Map>()
           .map((s) =>
-              AnalyticsSeriesPointModel.fromJson(s as Map<String, dynamic>))
+              AnalyticsSeriesPointModel.fromJson(Map<String, dynamic>.from(s)))
           .toList();
+    }
+
+    const knownKeys = {'id', 'title', 'type', 'fieldId', 'value', 'series'};
+    final extra = <String, dynamic>{};
+    for (final entry in json.entries) {
+      if (!knownKeys.contains(entry.key)) {
+        extra[entry.key] = entry.value;
+      }
     }
 
     return AnalyticsWidgetModel(
       id: json['id']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
       type: json['type']?.toString() ?? 'metric',
+      fieldId: json['fieldId']?.toString(),
       value: (json['value'] as num?)?.toDouble(),
       series: parsedSeries,
+      extra: extra,
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      ...extra,
+      'id': id,
+      'title': title,
+      'type': type,
+      if (fieldId != null) 'fieldId': fieldId,
+    };
   }
 }
 
@@ -1532,7 +1592,8 @@ class ConfigSchemaStatusModel {
     List<ScoutingFieldModel> fields = [];
     if (json['configFields'] is List) {
       fields = (json['configFields'] as List)
-          .map((f) => ScoutingFieldModel.fromJson(f as Map<String, dynamic>))
+          .whereType<Map>()
+          .map((f) => ScoutingFieldModel.fromJson(Map<String, dynamic>.from(f)))
           .toList();
     }
 

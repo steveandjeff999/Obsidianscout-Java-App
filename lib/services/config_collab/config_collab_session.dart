@@ -202,8 +202,7 @@ class ConfigCollabSession {
   }) async {
     final theirs = ConfigSyncEngine.ensureFields(await fetchCurrent() ?? <String, dynamic>{});
     final inflightOps = [for (final b in _inflight) ...b.ops];
-    final base = ConfigSyncEngine.applyOps(_confirmed, inflightOps);
-    final merged = ConfigSyncEngine.rebase(base, theirs, [...inflightOps, ..._unsent], _newKey);
+    final merged = ConfigSyncEngine.rebase(_confirmed, theirs, [...inflightOps, ..._unsent], _newKey);
     final result = await put(ConfigSyncEngine.cloneMap(merged.doc));
     if (saved == null || saved(result)) {
       _confirmed = merged;
@@ -413,9 +412,8 @@ class ConfigCollabSession {
     } else {
       // A new room (first connect, or the server restarted it): merge our unsaved edits into its state.
       final inflightOps = [for (final b in _inflight) ...b.ops];
-      final base = ConfigSyncEngine.applyOps(_confirmed, inflightOps);
       final pending = [...inflightOps, ..._unsent];
-      final mapped = ConfigSyncEngine.diff(base, serverDoc, _newKey).keys;
+      final mapped = ConfigSyncEngine.diff(_confirmed, serverDoc, _newKey).keys;
       final keyMap = <String, String>{for (var j = 0; j < mapped.length; j++) mapped[j]: serverKeys[j]};
       String? tr(dynamic k) => k is String ? (keyMap[k] ?? k) : k as String?;
       final translated = pending.map((op) {

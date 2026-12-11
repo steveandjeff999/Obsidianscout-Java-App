@@ -268,9 +268,16 @@ class _ConfigMigrationScreenState extends State<ConfigMigrationScreen> {
     _targets.clear();
     _defaults.clear();
     if (status != null) {
+      final uniqueFields = <ScoutingFieldModel>[];
+      final seenFieldIds = <String>{};
+      for (final f in status.configFields) {
+        if (seenFieldIds.add(f.id)) uniqueFields.add(f);
+      }
       for (final k in status.dataKeys) {
         _actions[k] = status.unmatchedDataKeys.contains(k) ? 'keep' : 'map';
-        _targets[k] = k;
+        _targets[k] = uniqueFields.any((f) => f.id == k)
+            ? k
+            : (uniqueFields.isNotEmpty ? uniqueFields.first.id : k);
       }
     }
     setState(() {
@@ -409,35 +416,51 @@ class _ConfigMigrationScreenState extends State<ConfigMigrationScreen> {
                             value: _actions[k] ?? 'map',
                             isDense: true,
                             dropdownColor: surface,
-                            items: const [
-                              DropdownMenuItem(value: 'map', child: Text('Map to Field')),
-                              DropdownMenuItem(value: 'keep', child: Text('Keep as-is')),
-                              DropdownMenuItem(value: 'delete', child: Text('Delete')),
+                            items: [
+                              if (status.configFields.isNotEmpty)
+                                const DropdownMenuItem(value: 'map', child: Text('Map to Field')),
+                              const DropdownMenuItem(value: 'keep', child: Text('Keep as-is')),
+                              const DropdownMenuItem(value: 'delete', child: Text('Delete')),
                             ],
                             onChanged: (v) {
                               if (v == null) return;
-                              setState(() => _actions[k] = v);
+                              setState(() {
+                                _actions[k] = v;
+                                if (v == 'map' && status.configFields.isNotEmpty &&
+                                    !status.configFields.any((f) => f.id == _targets[k])) {
+                                  _targets[k] = status.configFields.first.id;
+                                }
+                              });
                               _fetchPreview();
                             },
                           ),
                         ]),
                         if ((_actions[k] ?? 'map') == 'map' && status.configFields.isNotEmpty)
-                          DropdownButtonFormField<String>(
-                            isExpanded: true,
-                            isDense: true,
-                            initialValue: status.configFields.any((f) => f.id == _targets[k]) ? _targets[k] : status.configFields.first.id,
-                            dropdownColor: surface,
-                            decoration: const InputDecoration(labelText: 'Target Config Field', isDense: true),
-                            items: [
-                              for (final f in status.configFields)
-                                DropdownMenuItem(value: f.id, child: Text('${f.label} (${f.id})', overflow: TextOverflow.ellipsis)),
-                            ],
-                            onChanged: (v) {
-                              if (v == null) return;
-                              setState(() => _targets[k] = v);
-                              _fetchPreview();
-                            },
-                          ),
+                          Builder(builder: (context) {
+                            final seenIds = <String>{};
+                            final uniqueConfigFields = status.configFields
+                                .where((f) => seenIds.add(f.id))
+                                .toList();
+                            final targetVal = uniqueConfigFields.any((f) => f.id == _targets[k])
+                                ? _targets[k]
+                                : uniqueConfigFields.first.id;
+                            return DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              isDense: true,
+                              initialValue: targetVal,
+                              dropdownColor: surface,
+                              decoration: const InputDecoration(labelText: 'Target Config Field', isDense: true),
+                              items: [
+                                for (final f in uniqueConfigFields)
+                                  DropdownMenuItem(value: f.id, child: Text('${f.label} (${f.id})', overflow: TextOverflow.ellipsis)),
+                              ],
+                              onChanged: (v) {
+                                if (v == null) return;
+                                setState(() => _targets[k] = v);
+                                _fetchPreview();
+                              },
+                            );
+                          }),
                       ],
                     ),
                   ),

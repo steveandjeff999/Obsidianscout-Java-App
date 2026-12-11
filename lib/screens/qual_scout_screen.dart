@@ -166,8 +166,8 @@ class _QualScoutScreenState extends State<QualScoutScreen> {
         }
         _isLoading = false;
 
-        if (_config != null && _formData.isEmpty) {
-          _resetFormData(_config!);
+        if (_config != null) {
+          _reconcileFormDataWithConfig(_config!);
         }
         _applyInitialSelections();
       });
@@ -509,33 +509,125 @@ class _QualScoutScreenState extends State<QualScoutScreen> {
         ScoutingFieldModel(
           id: 'qualitative_notes',
           label: 'Qualitative Notes / Strategy Comments',
-          type: 'text',
+          type: 'textarea',
         ),
       ],
     );
   }
 
-  void _resetFormData(ScoutingConfigModel config) {
+  static const List<String> _robotRoleOptions = [
+    'Cycling',
+    'Stealing',
+    'Scoring',
+    'Feeding',
+    'Defending',
+    'N/C',
+  ];
+
+  Map<String, dynamic> _buildDefaultData(ScoutingConfigModel config) {
+    final defaults = <String, dynamic>{};
     for (var field in config.fields) {
       final t = field.type.toLowerCase();
-      if (t == 'section' || t == 'header' || t == 'divider') continue;
-
-      if (t == 'counter' || t == 'number' || t == 'stepper') {
-        _formData[field.id] = field.defaultValue ?? field.min ?? 1;
-      } else if (t == 'slider' || t == 'range') {
-        _formData[field.id] = field.defaultValue ?? field.min ?? 1;
+      if (t == 'section' || t == 'header' || t == 'divider' || t == 'text' || t == 'static_text' || t == 'label' || t == 'info') {
+        continue;
+      }
+      if (t == 'counter' || t == 'number' || t == 'stepper' || t == 'slider' || t == 'range') {
+        defaults[field.id] = field.defaultValue ?? field.min ?? 0;
       } else if (t == 'rating' || t == 'stars') {
-        _formData[field.id] = field.defaultValue ?? field.min ?? 1;
+        defaults[field.id] = field.defaultValue ?? field.min ?? 1;
       } else if (t == 'boolean' || t == 'toggle' || t == 'checkbox') {
-        _formData[field.id] = field.defaultValue == true || field.defaultValue == 'true';
+        defaults[field.id] = field.defaultValue == true || field.defaultValue == 'true';
       } else if ((t == 'select' || t == 'dropdown' || t == 'radio' || t == 'choice') && field.options.isNotEmpty) {
-        _formData[field.id] = field.defaultValue?.toString() ?? field.options.first.value;
+        defaults[field.id] = field.defaultValue?.toString() ?? field.options.first.value;
       } else if (t == 'multiselect' || t == 'multi-select') {
-        _formData[field.id] = field.defaultValue is List ? field.defaultValue : [];
+        defaults[field.id] = field.defaultValue is List ? List.from(field.defaultValue) : <dynamic>[];
       } else {
-        _formData[field.id] = field.defaultValue?.toString() ?? '';
+        defaults[field.id] = field.defaultValue?.toString() ?? '';
       }
     }
+    return defaults;
+  }
+
+  void _reconcileFormDataWithConfig(ScoutingConfigModel config) {
+    final defaults = _buildDefaultData(config);
+    final validIds = defaults.keys.toSet();
+    _formData.removeWhere((k, _) => k != 'robotRoles' && !validIds.contains(k));
+    for (final entry in defaults.entries) {
+      _formData.putIfAbsent(entry.key, () => entry.value);
+    }
+    for (final teamMap in _teamFormData.values) {
+      teamMap.removeWhere((k, _) => k != 'robotRoles' && !validIds.contains(k));
+      for (final entry in defaults.entries) {
+        teamMap.putIfAbsent(entry.key, () => entry.value);
+      }
+    }
+  }
+
+  List<String> _missingRequiredLabels(ScoutingConfigModel config, Map<String, dynamic> data) {
+    const nonInput = {'section', 'header', 'divider', 'text', 'static_text', 'label', 'info'};
+    final missing = <String>[];
+    for (final field in config.fields) {
+      if (!field.required || nonInput.contains(field.type.toLowerCase())) continue;
+      final val = data[field.id];
+      final isEmpty = val == null ||
+          (val is String && val.trim().isEmpty) ||
+          (val is List && val.isEmpty);
+      if (isEmpty) {
+        missing.add(field.label.isNotEmpty ? field.label : field.id);
+      }
+    }
+    return missing;
+  }
+
+  Widget _buildRobotRoleSelector(Map<String, dynamic> dataMap) {
+    final currentRoles = (dataMap['robotRoles'] is List)
+        ? (dataMap['robotRoles'] as List).map((e) => e.toString()).toList()
+        : <String>[];
+    return Padding(
+      padding: const EdgeInsets.only(top: 10.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Robot Roles',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: ObsidianUITheme.getSecondaryTextColor(context),
+            ),
+          ),
+          const SizedBox(height: 8.0),
+          Wrap(
+            spacing: 8.0,
+            runSpacing: 6.0,
+            children: _robotRoleOptions.map((role) {
+              final selected = currentRoles.contains(role);
+              return FilterChip(
+                label: Text(role),
+                selected: selected,
+                onSelected: (isSelected) {
+                  setState(() {
+                    final next = List<String>.from(currentRoles);
+                    if (isSelected) {
+                      if (!next.contains(role)) next.add(role);
+                    } else {
+                      next.remove(role);
+                    }
+                    dataMap['robotRoles'] = next;
+                  });
+                },
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _resetFormData(ScoutingConfigModel config) {
+    _formData
+      ..clear()
+      ..addAll(_buildDefaultData(config));
   }
 
   Future<void> _confirmAndResetForm() async {
@@ -824,11 +916,14 @@ class _QualScoutScreenState extends State<QualScoutScreen> {
     if (!_validateSelection()) return;
 
     if (_scope == QualScoutScope.singleTeam) {
-      if (!_formKey.currentState!.validate()) {
+      final missing = _config != null ? _missingRequiredLabels(_config!, _formData) : const <String>[];
+      if (!_formKey.currentState!.validate() || missing.isNotEmpty) {
         ObsidianFeedback.showWarning(
           context,
           title: 'Validation Error',
-          message: 'Please complete all required fields.',
+          message: missing.isNotEmpty
+              ? 'Please complete required fields: ${missing.join(', ')}'
+              : 'Please complete all required fields.',
         );
         return;
       }
@@ -917,14 +1012,29 @@ class _QualScoutScreenState extends State<QualScoutScreen> {
       // Alliance submission
       _formKey.currentState?.save();
 
-      if (!await _confirmQualReview() || !mounted) return;
-
       final allianceTeams = _getAllianceTeamsForMatch(_selectedMatch, _scope);
+      if (_config != null) {
+        for (final t in allianceTeams) {
+          final teamData = _teamFormData.putIfAbsent(t.teamNumber, () => _buildDefaultData(_config!));
+          final missing = _missingRequiredLabels(_config!, teamData);
+          if (missing.isNotEmpty) {
+            ObsidianFeedback.showWarning(
+              context,
+              title: 'Validation Error',
+              message: 'Team ${t.teamNumber} is missing required fields: ${missing.join(', ')}',
+            );
+            return;
+          }
+        }
+      }
+
+      if (!await _confirmQualReview() || !mounted) return;
       setState(() => _isSubmitting = true);
 
       final payloads = <Map<String, dynamic>>[];
       for (final t in allianceTeams) {
-        final teamData = _teamFormData[t.teamNumber] ?? {};
+        final defaults = _config != null ? _buildDefaultData(_config!) : <String, dynamic>{};
+        final teamData = {...defaults, ...(_teamFormData[t.teamNumber] ?? {})};
         payloads.add({
           'eventKey': _eventKey ?? '',
           'targetTeamNumber': t.teamNumber,
@@ -1260,6 +1370,8 @@ class _QualScoutScreenState extends State<QualScoutScreen> {
                                 onChanged: (val) => setState(() => _formData[field.id] = val),
                               ),
                             )),
+                        if (_config?.enableRobotRoleCollection == true)
+                          _buildRobotRoleSelector(_formData),
                       ],
                     ),
                   )
@@ -1305,7 +1417,10 @@ class _QualScoutScreenState extends State<QualScoutScreen> {
                               final isRed = _isRedAllianceTeam(team);
                               final accentColor = isRed ? ObsidianUITheme.errorRed : ObsidianUITheme.primaryAccent;
                               final posBadge = _getTeamPositionBadge(team);
-                              final teamData = _teamFormData.putIfAbsent(team.teamNumber, () => <String, dynamic>{});
+                              final teamData = _teamFormData.putIfAbsent(
+                                team.teamNumber,
+                                () => _config != null ? _buildDefaultData(_config!) : <String, dynamic>{},
+                              );
 
                               return SizedBox(
                                 width: cardWidth,
@@ -1357,6 +1472,8 @@ class _QualScoutScreenState extends State<QualScoutScreen> {
                                               onChanged: (val) => setState(() => teamData[field.id] = val),
                                             ),
                                           )),
+                                      if (_config?.enableRobotRoleCollection == true)
+                                        _buildRobotRoleSelector(teamData),
                                     ],
                                   ),
                                 ),

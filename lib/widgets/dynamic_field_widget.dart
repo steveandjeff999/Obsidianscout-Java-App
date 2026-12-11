@@ -135,7 +135,9 @@ class DynamicFieldWidget extends StatelessWidget {
         int stepVal = (field.step != null && field.step! > 0) ? field.step! : 1;
         int? doubleStep = (field.doubleStep != null && field.doubleStep! > 0) ? field.doubleStep : null;
         bool hasDoubleStep = doubleStep != null && doubleStep > 0;
-        int val = (currentValue is num) ? (currentValue as num).toInt() : minVal;
+        num val = (currentValue is num)
+            ? (type == 'number' ? currentValue : currentValue.toInt())
+            : minVal;
 
         final decTooltip = decBinding != null
             ? 'Gamepad: Press ${GamepadService.getButtonDisplayName(decBinding.inputKey, controllerType: activeProfile?.controllerType ?? 'xbox')} to subtract'
@@ -384,13 +386,15 @@ class DynamicFieldWidget extends StatelessWidget {
       case 'slider':
       case 'range':
         double minVal = (field.min ?? 0).toDouble();
-        double maxVal = (field.max ?? 10).toDouble();
-        int stepVal = field.step ?? 1;
+        double rawMax = (field.max ?? 10).toDouble();
+        double maxVal = rawMax > minVal ? rawMax : minVal + 1.0;
+        double stepVal = (field.step != null && field.step! > 0) ? field.step!.toDouble() : 1.0;
         double current = (currentValue is num) ? (currentValue as num).toDouble() : minVal;
         if (current < minVal) current = minVal;
         if (current > maxVal) current = maxVal;
 
-        final divisions = ((maxVal - minVal) / stepVal).round();
+        final rawDivisions = ((maxVal - minVal) / stepVal).round();
+        final int? divisions = rawDivisions >= 1 ? rawDivisions : null;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -429,7 +433,7 @@ class DynamicFieldWidget extends StatelessWidget {
                 value: current,
                 min: minVal,
                 max: maxVal,
-                divisions: divisions > 0 ? divisions : null,
+                divisions: divisions,
                 label: stepVal < 1 ? current.toStringAsFixed(1) : current.toInt().toString(),
                 onChanged: (val) {
                   onChanged(stepVal < 1 ? val : val.round());
@@ -453,7 +457,7 @@ class DynamicFieldWidget extends StatelessWidget {
       // 4. RATING / STARS
       case 'rating':
       case 'stars':
-        int maxRating = field.max ?? 5;
+        int maxRating = (field.max ?? 5).clamp(1, 20);
         int currentRating = (currentValue is num) ? (currentValue as num).toInt() : (field.min ?? 1);
 
         return Column(
@@ -631,12 +635,19 @@ class DynamicFieldWidget extends StatelessWidget {
       // 8. SELECT / DROPDOWN
       case 'select':
       case 'dropdown':
-        String val = currentValue?.toString() ?? (field.options.isNotEmpty ? field.options.first.value : '');
+        final seenOptionValues = <String>{};
+        final uniqueOptions = <ScoutingOptionModel>[];
+        for (final opt in field.options) {
+          if (seenOptionValues.add(opt.value)) {
+            uniqueOptions.add(opt);
+          }
+        }
+        String val = currentValue?.toString() ?? (uniqueOptions.isNotEmpty ? uniqueOptions.first.value : '');
         final cycleTooltip = cycleBinding != null
             ? 'Gamepad: Press ${GamepadService.getButtonDisplayName(cycleBinding.inputKey, controllerType: activeProfile?.controllerType ?? 'xbox')} to cycle options'
             : null;
 
-        final currentSelectedVal = field.options.any((o) => o.value == val) ? val : (field.options.isNotEmpty ? field.options.first.value : null);
+        final currentSelectedVal = uniqueOptions.any((o) => o.value == val) ? val : (uniqueOptions.isNotEmpty ? uniqueOptions.first.value : null);
         final dropdownWidget = DropdownButtonFormField<String>(
           key: ValueKey('select_${field.id}_$currentSelectedVal'),
           isExpanded: true,
@@ -662,7 +673,7 @@ class DynamicFieldWidget extends StatelessWidget {
             enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: borderColor)),
             focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: ObsidianUITheme.primaryAccent)),
           ),
-          items: field.options.map((opt) {
+          items: uniqueOptions.map((opt) {
             return DropdownMenuItem<String>(
               value: opt.value,
               child: Text(opt.label, overflow: TextOverflow.ellipsis),

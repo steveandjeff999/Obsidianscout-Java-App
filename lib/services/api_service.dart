@@ -773,6 +773,7 @@ class ApiService {
         fetchSettings().catchError((_) => null),
       ]);
       await syncOutbox().catchError((_) => 0);
+      await syncPendingConfigs().catchError((_) => 0);
       final eventKey = _currentSettings?.eventKey;
       final lowBandwidth = LinkQuality.instance.isLowBandwidth;
       final refreshStatic = _staticRefreshDue;
@@ -3621,10 +3622,38 @@ class ApiService {
     return cachedModel;
   }
 
+  Future<int> syncPendingConfigs() async {
+    if (!_isOnline) return 0;
+    int synced = 0;
+    const targets = [
+      ('pending_config_game', 'cache_config', '/api/config'),
+      ('pending_config_pit', 'cache_pit_config', '/api/pit-config'),
+      ('pending_config_qual', 'cache_qual_config', '/api/qual-config'),
+    ];
+    for (final (pendingKey, cacheKey, endpoint) in targets) {
+      final rawJson = await _getCache(pendingKey);
+      if (rawJson == null || rawJson.isEmpty) continue;
+      try {
+        final response = await http.put(
+          Uri.parse('$_currentServerUrl$endpoint'),
+          headers: _headers,
+          body: jsonEncode({'configJson': rawJson}),
+        );
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          await _setCache(cacheKey, rawJson);
+          await _store.remove(pendingKey);
+          synced++;
+        }
+      } catch (_) {}
+    }
+    return synced;
+  }
+
   // Config Saving & Preset Management
   Future<ApiResponse<void>> saveMatchConfig(String rawJson) async {
     await _setCache("cache_config", rawJson);
     if (!_isOnline) {
+      await _setCache("pending_config_game", rawJson);
       return const ApiResponse.error(
           isOffline: true,
           message: 'Saved to offline cache. Will synchronize when online.');
@@ -3635,9 +3664,13 @@ class ApiService {
         headers: _headers,
         body: jsonEncode({'configJson': rawJson}),
       );
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        await _store.remove("pending_config_game");
+      }
       return ApiResponse.fromHttpResponse(response,
           defaultErrorMessage: 'Failed to save match config');
     } catch (e) {
+      await _setCache("pending_config_game", rawJson);
       return ApiResponse.error(message: e.toString());
     }
   }
@@ -3645,6 +3678,7 @@ class ApiService {
   Future<ApiResponse<void>> savePitConfig(String rawJson) async {
     await _setCache("cache_pit_config", rawJson);
     if (!_isOnline) {
+      await _setCache("pending_config_pit", rawJson);
       return const ApiResponse.error(
           isOffline: true,
           message: 'Saved to offline cache. Will synchronize when online.');
@@ -3655,9 +3689,13 @@ class ApiService {
         headers: _headers,
         body: jsonEncode({'configJson': rawJson}),
       );
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        await _store.remove("pending_config_pit");
+      }
       return ApiResponse.fromHttpResponse(response,
           defaultErrorMessage: 'Failed to save pit config');
     } catch (e) {
+      await _setCache("pending_config_pit", rawJson);
       return ApiResponse.error(message: e.toString());
     }
   }
@@ -3665,6 +3703,7 @@ class ApiService {
   Future<ApiResponse<void>> saveQualConfig(String rawJson) async {
     await _setCache("cache_qual_config", rawJson);
     if (!_isOnline) {
+      await _setCache("pending_config_qual", rawJson);
       return const ApiResponse.error(
           isOffline: true,
           message: 'Saved to offline cache. Will synchronize when online.');
@@ -3675,9 +3714,13 @@ class ApiService {
         headers: _headers,
         body: jsonEncode({'configJson': rawJson}),
       );
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        await _store.remove("pending_config_qual");
+      }
       return ApiResponse.fromHttpResponse(response,
           defaultErrorMessage: 'Failed to save qual config');
     } catch (e) {
+      await _setCache("pending_config_qual", rawJson);
       return ApiResponse.error(message: e.toString());
     }
   }

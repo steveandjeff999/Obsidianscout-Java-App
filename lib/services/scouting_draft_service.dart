@@ -93,9 +93,13 @@ class ScoutingDraftService {
 
           final defVal = field.defaultValue;
           if (t == 'counter' || t == 'number' || t == 'stepper' || t == 'slider' || t == 'range') {
-            final expected = (defVal is num ? defVal.toInt() : (field.min ?? 0));
-            final actual = val is num ? val.toInt() : 0;
-            if (actual != expected) return true;
+            final expected = (defVal is num ? defVal.toDouble() : (field.min ?? 0).toDouble());
+            final actual = val is num ? val.toDouble() : (double.tryParse('${val ?? ''}') ?? 0.0);
+            if ((actual - expected).abs() > 1e-9) return true;
+          } else if (t == 'timer' || t == 'stopwatch') {
+            final expected = (defVal is num ? defVal.toDouble() : 0.0);
+            final actual = val is num ? val.toDouble() : (double.tryParse('${val ?? ''}') ?? 0.0);
+            if (actual > 0.0 && (actual - expected).abs() > 1e-9) return true;
           } else if (t == 'rating' || t == 'stars') {
             final expected = (defVal is num ? defVal.toInt() : (field.min ?? 1));
             final actual = val is num ? val.toInt() : 1;

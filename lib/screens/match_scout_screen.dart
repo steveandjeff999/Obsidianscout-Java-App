@@ -204,6 +204,9 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
       for (final entry in draft.data.entries) {
         _formData[entry.key] = entry.value;
       }
+      if (_config != null) {
+        _reconcileFormDataWithConfig(_config!);
+      }
       _availableDraft = null;
     });
     ObsidianFeedback.showSuccess(
@@ -371,8 +374,8 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
         }
         _isLoading = false;
 
-        if (_config != null && _formData.isEmpty) {
-          _resetFormData(_config!);
+        if (_config != null) {
+          _reconcileFormDataWithConfig(_config!);
         }
         _applyInitialSelections();
       });
@@ -712,27 +715,46 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
     return totals;
   }
 
-  void _resetFormData(ScoutingConfigModel config) {
+  Map<String, dynamic> _buildDefaultData(ScoutingConfigModel config) {
+    final defaults = <String, dynamic>{};
     for (var field in config.fields) {
       final t = field.type.toLowerCase();
-      if (t == 'section' || t == 'header' || t == 'divider') continue;
+      if (t == 'section' || t == 'header' || t == 'divider' || t == 'text' || t == 'static_text' || t == 'label' || t == 'info') {
+        continue;
+      }
 
       if (t == 'counter' || t == 'number' || t == 'stepper') {
-        _formData[field.id] = field.defaultValue ?? field.min ?? 0;
+        defaults[field.id] = field.defaultValue ?? field.min ?? 0;
       } else if (t == 'slider' || t == 'range') {
-        _formData[field.id] = field.defaultValue ?? field.min ?? 0;
+        defaults[field.id] = field.defaultValue ?? field.min ?? 0;
       } else if (t == 'rating' || t == 'stars') {
-        _formData[field.id] = field.defaultValue ?? field.min ?? 1;
+        defaults[field.id] = field.defaultValue ?? field.min ?? 1;
       } else if (t == 'boolean' || t == 'toggle' || t == 'checkbox') {
-        _formData[field.id] = field.defaultValue == true || field.defaultValue == 'true';
+        defaults[field.id] = field.defaultValue == true || field.defaultValue == 'true';
       } else if ((t == 'select' || t == 'dropdown' || t == 'radio' || t == 'choice') && field.options.isNotEmpty) {
-        _formData[field.id] = field.defaultValue?.toString() ?? field.options.first.value;
+        defaults[field.id] = field.defaultValue?.toString() ?? field.options.first.value;
       } else if (t == 'multiselect' || t == 'multi-select') {
-        _formData[field.id] = field.defaultValue is List ? field.defaultValue : [];
+        defaults[field.id] = field.defaultValue is List ? List.from(field.defaultValue) : <dynamic>[];
       } else {
-        _formData[field.id] = field.defaultValue?.toString() ?? '';
+        defaults[field.id] = field.defaultValue?.toString() ?? '';
       }
     }
+    return defaults;
+  }
+
+  void _reconcileFormDataWithConfig(ScoutingConfigModel config) {
+    final defaults = _buildDefaultData(config);
+    final validIds = defaults.keys.toSet();
+    _formData.removeWhere((k, _) => !validIds.contains(k));
+    for (final entry in defaults.entries) {
+      _formData.putIfAbsent(entry.key, () => entry.value);
+    }
+  }
+
+  void _resetFormData(ScoutingConfigModel config) {
+    _formData
+      ..clear()
+      ..addAll(_buildDefaultData(config));
   }
 
   /// Runs the pre-submit review when it is turned on. True means go ahead
@@ -846,6 +868,14 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
         continue;
       }
       if (field.required) {
+        // Avoid deadlocking if canvas hides unplaced fields and disallows classic toggle.
+        if (_useCanvas &&
+            _effectiveLayout != null &&
+            _effectiveLayout!['showUnplaced'] == false &&
+            !_canToggleStyle &&
+            !canvasPlacedFieldIds(_effectiveLayout!).contains(field.id)) {
+          continue;
+        }
         final val = _formData[field.id];
         if (val == null || val == '' || (val is List && val.isEmpty)) {
           final phase = _getFieldPhase(field);

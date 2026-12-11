@@ -63,8 +63,8 @@ class _TimerFieldWidgetState extends State<TimerFieldWidget> {
   @override
   void didUpdateWidget(covariant TimerFieldWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_sameValue(widget.value, _lastEmitted)) {
-      // Cleared after submit, draft restored, or a different entry loaded.
+    if (widget.field.mode != oldWidget.field.mode || !_sameValue(widget.value, _lastEmitted)) {
+      // Cleared after submit, draft restored, mode changed, or a different entry loaded.
       _stopClock();
       _loadFrom(widget.value);
     }

@@ -743,6 +743,41 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
       _syncVisualToRaw();
     }
 
+    // Validate field IDs (non-blank and unique) and duplicate option values
+    final seenFieldIds = <String>{};
+    for (final f in _currentConfig.fields) {
+      final fid = f.id.trim();
+      if (fid.isEmpty) {
+        ObsidianFeedback.showError(
+          context,
+          title: 'Field ID Missing',
+          message: 'Every field must have a non-empty Field ID / Slug.',
+        );
+        return;
+      }
+      if (!seenFieldIds.add(fid)) {
+        ObsidianFeedback.showError(
+          context,
+          title: 'Duplicate Field ID',
+          message: 'Field ID "$fid" is used more than once. Each field must have a unique ID.',
+        );
+        return;
+      }
+      if (f.options.isNotEmpty) {
+        final seenOptVals = <String>{};
+        for (final opt in f.options) {
+          if (!seenOptVals.add(opt.value)) {
+            ObsidianFeedback.showError(
+              context,
+              title: 'Duplicate Option Value',
+              message: 'Field "${f.label.isNotEmpty ? f.label : fid}" has duplicate option value "${opt.value}".',
+            );
+            return;
+          }
+        }
+      }
+    }
+
     // A dropdown option with no value saves answers as nothing, so that data would be lost.
     final blankOptions = blankOptionValues(_rawJsonController.text);
     if (blankOptions.isNotEmpty) {
@@ -1599,14 +1634,8 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
                                               final response = await widget.apiService.restoreConfigRevision(rev.id, _activeKind);
                                               if (!mounted) return;
                                               if (response.success && response.data != null) {
-                                                final restored = response.data!;
-                                                setState(() {
-                                                  _currentConfig = restored;
-                                                  _titleController.text = restored.title;
-                                                  _versionController.text = restored.version.toString();
-                                                  _rawJsonController.text = const JsonEncoder.withIndent('  ').convert(restored.toJson());
-                                                  _isLoading = false;
-                                                });
+                                                await _loadConfigForKind(_activeKind);
+                                                if (!mounted) return;
                                                 ObsidianFeedback.showSuccess(
                                                   context,
                                                   title: 'Revision Restored',
@@ -1710,12 +1739,21 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
                     );
                   }
 
+                  // Deduplicate configFields so DropdownButtonFormField never receives duplicate values.
+                  final seenCfgIds = <String>{};
+                  final uniqueConfigFields = status.configFields
+                      .where((f) => seenCfgIds.add(f.id))
+                      .toList();
+
                   // Initialize defaults once
                   if (!defaultsInitialized) {
                     defaultsInitialized = true;
                     for (final k in status.dataKeys) {
                       keyActions.putIfAbsent(k, () => status.unmatchedDataKeys.contains(k) ? 'keep' : 'map');
-                      keyTargets.putIfAbsent(k, () => k);
+                      final defaultTarget = uniqueConfigFields.any((f) => f.id == k)
+                          ? k
+                          : (uniqueConfigFields.isNotEmpty ? uniqueConfigFields.first.id : k);
+                      keyTargets.putIfAbsent(k, () => defaultTarget);
                     }
                   }
 
@@ -1827,24 +1865,31 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
                                                   isDense: true,
                                                   dropdownColor: ObsidianUITheme.getSurfaceColor(modalCtx),
                                                   style: TextStyle(fontSize: 12, color: primaryTextColor),
-                                                  items: const [
-                                                    DropdownMenuItem(value: 'map', child: Text('Map to Field')),
-                                                    DropdownMenuItem(value: 'keep', child: Text('Keep as-is')),
-                                                    DropdownMenuItem(value: 'delete', child: Text('Delete')),
+                                                  items: [
+                                                    if (uniqueConfigFields.isNotEmpty)
+                                                      const DropdownMenuItem(value: 'map', child: Text('Map to Field')),
+                                                    const DropdownMenuItem(value: 'keep', child: Text('Keep as-is')),
+                                                    const DropdownMenuItem(value: 'delete', child: Text('Delete')),
                                                   ],
                                                   onChanged: (val) {
                                                     if (val != null) {
-                                                      setModalState(() => keyActions[k] = val);
+                                                      setModalState(() {
+                                                        keyActions[k] = val;
+                                                        if (val == 'map' && uniqueConfigFields.isNotEmpty &&
+                                                            !uniqueConfigFields.any((f) => f.id == keyTargets[k])) {
+                                                          keyTargets[k] = uniqueConfigFields.first.id;
+                                                        }
+                                                      });
                                                       fetchPreview(status);
                                                     }
                                                   },
                                                 ),
                                               ],
                                             ),
-                                            if (action == 'map') ...[
+                                            if (action == 'map' && uniqueConfigFields.isNotEmpty) ...[
                                               const SizedBox(height: 6),
                                               DropdownButtonFormField<String>(
-                                                initialValue: status.configFields.any((f) => f.id == target) ? target : (status.configFields.isNotEmpty ? status.configFields.first.id : ''),
+                                                initialValue: uniqueConfigFields.any((f) => f.id == target) ? target : uniqueConfigFields.first.id,
                                                 isDense: true,
                                                 dropdownColor: ObsidianUITheme.getSurfaceColor(modalCtx),
                                                 style: TextStyle(fontSize: 12, color: primaryTextColor),
@@ -1853,7 +1898,7 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
                                                   isDense: true,
                                                   enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: borderColor)),
                                                 ),
-                                                items: status.configFields.map((f) {
+                                                items: uniqueConfigFields.map((f) {
                                                   return DropdownMenuItem(value: f.id, child: Text('${f.label} (${f.id})'));
                                                 }).toList(),
                                                 onChanged: (val) {
@@ -2973,7 +3018,18 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
                     final oldId = field.id;
                     String newId = oldId;
                     if (oldId.isEmpty || oldId.startsWith('newField') || oldId.startsWith('newNote') || oldId.startsWith('sec_') || oldId.startsWith('field_')) {
-                      newId = _slugify(val);
+                      final baseSlug = _slugify(val);
+                      final usedByOthers = {
+                        for (var i = 0; i < fields.length; i++)
+                          if (i != index) fields[i].id,
+                      };
+                      var candidate = baseSlug;
+                      var n = 2;
+                      while (usedByOthers.contains(candidate)) {
+                        candidate = '${baseSlug}_$n';
+                        n++;
+                      }
+                      newId = candidate;
                     }
                     fields[index] = field.copyWith(label: val, id: newId);
                     setState(() {
@@ -3067,23 +3123,30 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
                           'mode': updated.mode ?? 'stopwatch',
                         });
                       }
-                      if (val == 'section' || val == 'text' || val == 'image') {
+                      if (val == 'section' || val == 'text' || val == 'image' ||
+                          val == 'textarea' || val == 'select' || val == 'radio' ||
+                          val == 'multiselect' || val == 'checkbox' || val == 'toggle' ||
+                          val == 'boolean') {
                         updated = updated.copyWith(
                           clearMin: true,
                           clearMax: true,
                           clearStep: true,
                           clearDoubleStep: true,
-                          clearPointsPer: true,
-                          options: [],
                         );
+                        if (val == 'section' || val == 'text' || val == 'image' ||
+                            val == 'textarea' || val == 'select' || val == 'radio' ||
+                            val == 'multiselect') {
+                          updated = updated.copyWith(clearPointsPer: true);
+                        }
                       }
-                      if (val == 'select' && updated.options.isEmpty) {
+                      const optionTypes = {'select', 'dropdown', 'radio', 'multiselect', 'multi-select', 'choice'};
+                      if (!optionTypes.contains(val.toLowerCase())) {
+                        updated = updated.copyWith(options: []);
+                      } else if (updated.options.isEmpty) {
                         updated = updated.copyWith(options: [
                           ScoutingOptionModel(label: 'Option 1', value: 'opt1', points: 0.0),
                           ScoutingOptionModel(label: 'Option 2', value: 'opt2', points: 0.0),
                         ]);
-                      } else if (val != 'select') {
-                        updated = updated.copyWith(options: []);
                       }
                       fields[index] = updated;
                       setState(() {
@@ -3491,10 +3554,15 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
                   icon: const Icon(Icons.add, size: 14),
                   label: const Text('Add Option', style: TextStyle(fontSize: 11)),
                   onPressed: () {
+                    final existingVals = field.options.map((o) => o.value).toSet();
+                    var nextNum = field.options.length + 1;
+                    while (existingVals.contains('opt_$nextNum')) {
+                      nextNum++;
+                    }
                     final opts = List<ScoutingOptionModel>.from(field.options)
                       ..add(ScoutingOptionModel(
-                        label: 'Option ${field.options.length + 1}',
-                        value: 'opt_${field.options.length + 1}',
+                        label: 'Option $nextNum',
+                        value: 'opt_$nextNum',
                         points: 0.0,
                       ));
                     final fields = List<ScoutingFieldModel>.from(_currentConfig.fields);

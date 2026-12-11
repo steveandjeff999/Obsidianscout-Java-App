@@ -110,6 +110,26 @@ class _EditScoutingEntryModalState extends State<EditScoutingEntryModal> {
   }
 
   Future<void> _saveEntry() async {
+    const nonInput = {'section', 'header', 'divider', 'text', 'static_text', 'label', 'info'};
+    final missing = <String>[];
+    for (final field in widget.fields) {
+      if (!field.required || nonInput.contains(field.type.toLowerCase())) continue;
+      final val = _formData[field.id];
+      final isEmpty = val == null ||
+          (val is String && val.trim().isEmpty) ||
+          (val is List && val.isEmpty);
+      if (isEmpty) {
+        missing.add(field.label.isNotEmpty ? field.label : field.id);
+      }
+    }
+    if (missing.isNotEmpty) {
+      ObsidianFeedback.showWarning(
+        context,
+        title: 'Missing Required Field',
+        message: 'Please complete: ${missing.join(', ')}',
+      );
+      return;
+    }
     setState(() => _isSaving = true);
     try {
       final payload = Map<String, dynamic>.from(_formData);

@@ -214,10 +214,30 @@ class _PresetEditorState extends State<_PresetEditor> {
     'analytics': [],
   };
 
+  static String _normalizeProgram(String raw) {
+    final up = raw.trim().toUpperCase();
+    return (up == 'FTC' || up == 'FRC') ? up : 'FTC';
+  }
+
+  static String _normalizeConfigType(String raw) {
+    switch (raw.trim().toLowerCase()) {
+      case 'game':
+      case 'match':
+        return 'match';
+      case 'pit':
+        return 'pit';
+      case 'qual':
+      case 'qualitative':
+        return 'qualitative';
+      default:
+        return 'match';
+    }
+  }
+
   late final _name = TextEditingController(text: jsonStr(widget.preset?['name']));
   late final _json = TextEditingController(text: _initialJson());
-  late String _program = jsonStr(widget.preset?['program'], 'FTC');
-  late String _type = jsonStr(widget.preset?['configType'], 'match');
+  late String _program = _normalizeProgram(jsonStr(widget.preset?['program'], 'FTC'));
+  late String _type = _normalizeConfigType(jsonStr(widget.preset?['configType'], 'match'));
   late bool _isDefault = jsonBool(widget.preset?['isDefault']);
   String? _jsonError;
   bool _saving = false;

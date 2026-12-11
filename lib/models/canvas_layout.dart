@@ -32,7 +32,9 @@ const List<String> kCanvasElementTypes = ['button', 'field', 'text', 'image', 's
 const List<String> kCanvasPhases = ['auto', 'teleop', 'endgame', 'postmatch'];
 
 /// Field types a canvas button can drive.
-const Set<String> kCanvasButtonFieldTypes = {'counter', 'number', 'rating', 'checkbox', 'select', 'text', 'textarea'};
+const Set<String> kCanvasButtonFieldTypes = {
+  'counter', 'number', 'rating', 'checkbox', 'boolean', 'toggle', 'select', 'dropdown', 'radio', 'textarea'
+};
 const Set<String> _numericTypes = {'counter', 'number', 'rating'};
 
 final RegExp _imageSrc = RegExp(
@@ -168,9 +170,9 @@ dynamic _cloneValue(dynamic v) {
 List<String> canvasActionsFor(String? fieldType) {
   final type = (fieldType ?? '').toLowerCase();
   if (_numericTypes.contains(type)) return const ['increment', 'decrement', 'set'];
-  if (type == 'checkbox') return const ['toggle', 'set'];
-  if (type == 'select') return const ['set', 'cycle'];
-  if (type == 'text' || type == 'textarea') return const ['set'];
+  if (type == 'checkbox' || type == 'boolean' || type == 'toggle') return const ['toggle', 'set'];
+  if (type == 'select' || type == 'dropdown' || type == 'radio') return const ['set', 'cycle'];
+  if (type == 'textarea') return const ['set'];
   return const [];
 }
 
@@ -204,11 +206,12 @@ String canvasDefaultButtonLabel(Map<String, dynamic> el, ScoutingFieldModel? fie
     case 'cycle':
       return name;
     case 'set':
-      if (field.type == 'select') {
+      final fType = field.type.toLowerCase();
+      if (fType == 'select' || fType == 'dropdown' || fType == 'radio') {
         final opt = field.options.where((o) => o.value == '${el['value']}').firstOrNull;
         return opt != null ? (opt.label.isNotEmpty ? opt.label : opt.value) : name;
       }
-      if (field.type == 'checkbox') return '$name: ${'${el['value']}' == 'false' ? 'No' : 'Yes'}';
+      if (fType == 'checkbox' || fType == 'boolean' || fType == 'toggle') return '$name: ${'${el['value']}' == 'false' ? 'No' : 'Yes'}';
       return '$name = ${el['value'] ?? ''}';
   }
   return name;
@@ -231,12 +234,13 @@ bool _truthy(dynamic v) => v == true || v == 1 || v == 'true';
   final action = canvasActionOf(el, field);
   if (action.isEmpty) return null;
 
-  if (type == 'checkbox') {
+  if (type == 'checkbox' || type == 'boolean' || type == 'toggle') {
     return (value: action == 'toggle' ? !_truthy(current) : '${el['value']}' != 'false');
   }
   if (_numericTypes.contains(type)) {
     final floor = (field.min ?? (type == 'rating' ? 1 : 0)).toDouble();
-    final ceil = field.max?.toDouble() ?? double.infinity;
+    final rawCeil = field.max?.toDouble() ?? double.infinity;
+    final ceil = math.max(floor, rawCeil);
     final cur = current is num ? current.toDouble() : (double.tryParse('${current ?? ''}') ?? 0);
     final rawAmount = el['amount'] is num ? (el['amount'] as num).toDouble() : double.tryParse('${el['amount'] ?? ''}');
     final amount = (rawAmount != null && rawAmount != 0 ? rawAmount : (field.step ?? 1).toDouble()).abs();
@@ -251,7 +255,7 @@ bool _truthy(dynamic v) => v == true || v == 1 || v == 'true';
     final clamped = math.min(ceil, math.max(floor, next));
     return (value: clamped == clamped.roundToDouble() ? clamped.toInt() : clamped);
   }
-  if (type == 'select') {
+  if (type == 'select' || type == 'dropdown' || type == 'radio') {
     final options = field.options;
     if (options.isEmpty) return null;
     if (action == 'cycle') {
@@ -267,9 +271,10 @@ bool _truthy(dynamic v) => v == true || v == 1 || v == 'true';
 
 /// What a value element or button badge shows for a field.
 String canvasDisplayValue(ScoutingFieldModel field, dynamic v) {
-  if (v == null || v == '') return field.type == 'counter' ? '0' : '-';
-  if (field.type == 'checkbox') return _truthy(v) ? 'Yes' : 'No';
-  if (field.type == 'select') {
+  final fType = field.type.toLowerCase();
+  if (v == null || v == '') return fType == 'counter' ? '0' : '-';
+  if (fType == 'checkbox' || fType == 'boolean' || fType == 'toggle') return _truthy(v) ? 'Yes' : 'No';
+  if (fType == 'select' || fType == 'dropdown' || fType == 'radio') {
     final opt = field.options.where((o) => o.value == '$v').firstOrNull;
     return opt != null ? (opt.label.isNotEmpty ? opt.label : opt.value) : '$v';
   }
