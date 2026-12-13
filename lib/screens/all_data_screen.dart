@@ -976,6 +976,30 @@ class _AllDataScreenState extends State<AllDataScreen> with LiveRefresh<AllDataS
                                       ),
                                     ),
                                   ],
+                                  if (_selectedEventKey == 'all') ...[
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: ObsidianUITheme.secondaryAccent.withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          entry.isPrescout
+                                              ? ((entry.rawEventKey ?? '').isNotEmpty ? 'Prescout · ${entry.rawEventKey}' : 'Prescout')
+                                              : (entry.eventKey.isNotEmpty ? entry.eventKey : '--'),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: ObsidianUITheme.secondaryAccent,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                   const Spacer(),
                                   if (hasConflict && widget.apiService.isAdmin) ...[
                                     InkWell(

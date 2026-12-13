@@ -254,10 +254,11 @@ class ApiService {
     'schedule': [
       'cache_matches_',
       'cache_teams_',
+      'mem_teams_',
       'cache_predict_',
       'cache_validation_'
     ],
-    'rankings': ['cache_teams_', 'cache_stats_history_', 'cache_predict_'],
+    'rankings': ['cache_teams_', 'mem_teams_', 'cache_stats_history_', 'cache_predict_'],
     'assignments': ['cache_my_assignments_'],
   };
 
@@ -2864,7 +2865,10 @@ class ApiService {
             if (previous == null ||
                 previous.year != _currentSettings!.year ||
                 previous.eventKey != _currentSettings!.eventKey ||
-                previous.eventCode != _currentSettings!.eventCode) {
+                previous.eventCode != _currentSettings!.eventCode ||
+                previous.useTbaOpr != _currentSettings!.useTbaOpr ||
+                previous.useStatboticsEpa != _currentSettings!.useStatboticsEpa ||
+                previous.useMatch13xP != _currentSettings!.useMatch13xP) {
               settingsNotifier.value = _currentSettings;
             }
             return _currentSettings;
@@ -3494,6 +3498,10 @@ class ApiService {
     if (cached != null && cached.isNotEmpty) {
       try {
         final jsonMap = await _decodeCached(cached);
+        if (jsonMap is Map<String, dynamic> && _currentSettings == null) {
+          _currentSettings = AppSettingsModel.fromJson(jsonMap);
+          _syncObsidianTheme();
+        }
         final settings = jsonMap['settings'] ?? jsonMap;
         cachedEventKey = settings['eventKey']?.toString() ??
             settings['eventCode']?.toString();
@@ -6026,16 +6034,43 @@ class ApiService {
     final all = await getCachedScoutingEntries();
     if (config == null || all.isEmpty) return null;
     final own = _currentUser?.teamNumber;
-    final regular = entry_sync.resolveEntries(
+    final currentEventKey = (_currentSettings?.eventKey ?? '').trim();
+    final currentEventLower = currentEventKey.toLowerCase();
+    final allRegular = entry_sync.resolveEntries(
         all.where((e) => e is Map && e['isPrescout'] != true).toList(),
         'match',
         own);
-    final prescout = entry_sync
+    final regular = currentEventLower.isNotEmpty
+        ? allRegular
+            .where((e) =>
+                (e['eventKey']?.toString().trim().toLowerCase() ?? '') ==
+                currentEventLower)
+            .toList()
+        : allRegular;
+    final allPrescout = entry_sync
         .resolveEntries(all, 'match', own)
         .where((e) => e['isPrescout'] == true)
         .toList();
+    List<Map<String, dynamic>> prescout = allPrescout;
+    if (currentEventLower.isNotEmpty) {
+      final eventTeams = <int>{};
+      for (final e in regular) {
+        final t = (e['targetTeamNumber'] as num?)?.toInt();
+        if (t != null) eventTeams.add(t);
+      }
+      final cachedTeams = await getCachedTeams(currentEventKey);
+      for (final t in cachedTeams) {
+        eventTeams.add(t.teamNumber);
+      }
+      prescout = allPrescout.where((e) {
+        final ek = (e['eventKey']?.toString().trim().toLowerCase() ?? '');
+        if (ek == currentEventLower) return true;
+        final t = (e['targetTeamNumber'] as num?)?.toInt();
+        return eventTeams.isNotEmpty && t != null && eventTeams.contains(t);
+      }).toList();
+    }
     final merged = local_analytics.mergePrescoutEntries(
-        regular, prescout, _currentSettings?.eventKey ?? '',
+        regular, prescout, currentEventKey,
         forceUsePrescout: usePrescout);
     return local_analytics.generateAnalytics(config, merged);
   }
@@ -6087,10 +6122,17 @@ class ApiService {
 
   Future<List<AnalyticsWidgetModel>> fetchAnalyticsWidgets(
       {bool usePrescout = false}) async {
+    final eventKey =
+        (_currentSettings?.eventKey ?? await getCachedEventKey() ?? '')
+            .trim()
+            .toLowerCase();
+    final cacheKey = 'cache_analytics_$eventKey';
+
     // Prescout widgets come only from the server; they don't replace the cached event copy.
     if (usePrescout) {
-      final res = await requestJson('GET', '/api/analytics',
-          query: {'usePrescout': 'true'});
+      final query = <String, String>{'usePrescout': 'true'};
+      if (eventKey.isNotEmpty) query['eventKey'] = eventKey;
+      final res = await requestJson('GET', '/api/analytics', query: query);
       final data = res.data;
       if (res.success && data is Map && data['widgets'] is List) {
         return (data['widgets'] as List)
@@ -6100,7 +6142,7 @@ class ApiService {
       }
       return [];
     }
-    final cached = await _getCache("cache_analytics");
+    final cached = await _getCache(cacheKey);
     List<AnalyticsWidgetModel> cachedWidgets = [];
     if (cached != null && cached.isNotEmpty) {
       try {
@@ -6126,11 +6168,13 @@ class ApiService {
     }
 
     try {
-      final response = await http.get(
-          Uri.parse('$_currentServerUrl/api/analytics'),
-          headers: _headers);
+      final uri = eventKey.isNotEmpty
+          ? Uri.parse(
+              '$_currentServerUrl/api/analytics?eventKey=${Uri.encodeQueryComponent(eventKey)}')
+          : Uri.parse('$_currentServerUrl/api/analytics');
+      final response = await http.get(uri, headers: _headers);
       if (response.statusCode == 200) {
-        await _setCache("cache_analytics", response.body);
+        await _setCache(cacheKey, response.body);
         final Map<String, dynamic> jsonMap = jsonDecode(response.body);
         if (jsonMap['widgets'] is List) {
           return (jsonMap['widgets'] as List)

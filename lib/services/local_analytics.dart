@@ -232,18 +232,25 @@ List<Map<String, dynamic>> mergePrescoutEntries(
   String currentEventKey, {
   bool forceUsePrescout = false,
 }) {
+  final targetKey = currentEventKey.trim().toLowerCase();
+  final filteredCurrent = targetKey.isNotEmpty
+      ? currentEventEntries
+          .where((e) =>
+              e['isPrescout'] != true &&
+              (e['eventKey']?.toString().trim().toLowerCase() ?? '') ==
+                  targetKey)
+          .toList()
+      : currentEventEntries.where((e) => e['isPrescout'] != true).toList();
   final counts = <Object?, int>{};
-  for (final e in currentEventEntries) {
-    if (e['eventKey'] == currentEventKey && e['isPrescout'] != true) {
-      counts[e['targetTeamNumber']] = (counts[e['targetTeamNumber']] ?? 0) + 1;
-    }
+  for (final e in filteredCurrent) {
+    counts[e['targetTeamNumber']] = (counts[e['targetTeamNumber']] ?? 0) + 1;
   }
   final byTeam = <Object?, List<Map<String, dynamic>>>{};
   for (final e in prescoutEntries) {
     if (e['isPrescout'] != true) continue;
     byTeam.putIfAbsent(e['targetTeamNumber'], () => []).add(e);
   }
-  final result = [...currentEventEntries];
+  final result = [...filteredCurrent];
   byTeam.forEach((team, list) {
     if (forceUsePrescout || (counts[team] ?? 0) < 3) result.addAll(list);
   });

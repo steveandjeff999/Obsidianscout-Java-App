@@ -367,6 +367,13 @@ class _MatchListScreenState extends State<MatchListScreen> with LiveRefresh<Matc
     final primaryTextColor = ObsidianUITheme.getPrimaryTextColor(context);
     final secondaryTextColor = ObsidianUITheme.getSecondaryTextColor(context);
     final levelColor = _levelColor(match.compLevel);
+    final displayTime = (match.predictedStart ?? match.scheduledStart)?.toLocal();
+    final timeStr = displayTime != null
+        ? MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(displayTime))
+        : null;
+    final offsetMin = match.scheduleOffsetSeconds != null && match.scheduleOffsetSeconds!.abs() >= 60
+        ? (match.scheduleOffsetSeconds! / 60).round()
+        : null;
 
     return ObsidianGlassCard(
       margin: EdgeInsets.zero,
@@ -407,6 +414,17 @@ class _MatchListScreenState extends State<MatchListScreen> with LiveRefresh<Matc
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (timeStr != null) ...[
+                Icon(Icons.schedule_rounded, size: 13, color: secondaryTextColor),
+                const SizedBox(width: 4),
+                Text(
+                  offsetMin != null
+                      ? '$timeStr (${offsetMin > 0 ? '+' : ''}${offsetMin}m)'
+                      : timeStr,
+                  style: TextStyle(fontSize: 12, color: secondaryTextColor),
+                ),
+                const SizedBox(width: 10),
+              ],
               Text(
                 '#${match.matchNumber ?? '–'}',
                 style: TextStyle(fontSize: 13, color: secondaryTextColor),

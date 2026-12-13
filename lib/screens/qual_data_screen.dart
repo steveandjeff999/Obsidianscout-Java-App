@@ -1075,7 +1075,11 @@ class _QualDataScreenState extends State<QualDataScreen> with SingleTickerProvid
                                       ),
                                     ),
                                     Text(
-                                      teamObj?.nickname ?? 'Event: ${entry.eventKey}',
+                                      _selectedEventKey == 'all'
+                                          ? '${teamObj?.nickname != null ? '${teamObj!.nickname} · ' : ''}${entry.isPrescout ? ((entry.rawEventKey ?? '').isNotEmpty ? 'Prescout · ${entry.rawEventKey}' : 'Prescout') : entry.eventKey}'
+                                          : (teamObj?.nickname ?? 'Event: ${entry.eventKey}'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(color: secondaryTextColor, fontSize: 12),
                                     ),
                                   ],
@@ -1262,6 +1266,30 @@ class _QualDataScreenState extends State<QualDataScreen> with SingleTickerProvid
                                       entry.matchNumber != null ? 'Match ${entry.matchNumber}' : 'Qual Entry',
                                       style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: primaryTextColor),
                                     ),
+                                    if (_selectedEventKey == 'all') ...[
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: ObsidianUITheme.secondaryAccent.withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            entry.isPrescout
+                                                ? ((entry.rawEventKey ?? '').isNotEmpty ? 'Prescout · ${entry.rawEventKey}' : 'Prescout')
+                                                : (entry.eventKey.isNotEmpty ? entry.eventKey : '--'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: ObsidianUITheme.secondaryAccent,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                     const Spacer(),
                                     Text(
                                       'Rating: ${score.toStringAsFixed(1)}',

@@ -37,8 +37,8 @@ class _EventCodePickerSheet extends StatefulWidget {
 }
 
 class _EventCodePickerSheetState extends State<_EventCodePickerSheet> {
-  /// Lists already fetched this app session, by season.
-  static final Map<int, EventCatalogModel> _cache = {};
+  /// Lists already fetched this app session, keyed by server + program + season.
+  static final Map<String, EventCatalogModel> _cache = {};
 
   final TextEditingController _search = TextEditingController();
   late int _year;
@@ -69,7 +69,9 @@ class _EventCodePickerSheetState extends State<_EventCodePickerSheet> {
 
   Future<void> _load() async {
     final year = _year;
-    final cached = _cache[year];
+    final cacheKey =
+        '${widget.apiService.currentServerUrl}|${widget.apiService.currentProgram.toUpperCase()}|$year';
+    final cached = _cache[cacheKey];
     setState(() {
       _catalog = cached;
       _error = null;
@@ -83,7 +85,7 @@ class _EventCodePickerSheetState extends State<_EventCodePickerSheet> {
       if (res.isSuccess && res.data != null) {
         _catalog = res.data;
         // An "unavailable" answer (no keys yet) isn't cached, so adding keys takes effect without an app restart.
-        if (res.data!.available) _cache[year] = res.data!;
+        if (res.data!.available) _cache[cacheKey] = res.data!;
       } else {
         _error = res.message ?? 'Failed to load the event list';
       }

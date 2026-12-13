@@ -711,6 +711,30 @@ class _MatchDataScreenState extends State<MatchDataScreen> with LiveRefresh<Matc
                                 color: primaryTextColor,
                               ),
                             ),
+                            if (_selectedEventKey == 'all') ...[
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: ObsidianUITheme.secondaryAccent.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    record.isPrescout
+                                        ? ((record.rawEventKey ?? '').isNotEmpty ? 'Prescout · ${record.rawEventKey}' : 'Prescout')
+                                        : (record.eventKey.isNotEmpty ? record.eventKey : '--'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: ObsidianUITheme.secondaryAccent,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                             const Spacer(),
                             if (hasConflict && widget.apiService.isAdmin) ...[
                               InkWell(

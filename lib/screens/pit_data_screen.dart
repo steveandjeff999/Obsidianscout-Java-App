@@ -114,10 +114,14 @@ class _PitDataScreenState extends State<PitDataScreen> with LiveRefresh<PitDataS
     final cachedPitCfg = await widget.apiService.getCachedPitConfig();
     final cachedPitRaw = await widget.apiService.getCachedPitScoutingEntries();
     final cachedEvents = await widget.apiService.getCachedEvents(year: cachedSettings?.year);
-    final targetEventKey = _selectedEventKey.isNotEmpty ? _selectedEventKey : (cachedSettings?.eventKey ?? '');
-    final cachedTeams = await widget.apiService.getCachedTeams(targetEventKey);
+    final targetEventKey = _selectedEventKey == 'all'
+        ? ''
+        : (_selectedEventKey.isNotEmpty ? _selectedEventKey : (cachedSettings?.eventKey ?? ''));
+    final cachedTeams = _selectedEventKey == 'all'
+        ? <TeamModel>[]
+        : await widget.apiService.getCachedTeams(targetEventKey);
 
-    if (mounted && (cachedPitRaw.isNotEmpty || cachedTeams.isNotEmpty)) {
+    if (mounted && (_selectedEventKey == 'all' || cachedPitRaw.isNotEmpty || cachedTeams.isNotEmpty)) {
       final rawList = <Map<String, dynamic>>[];
       final Map<int, Map<String, dynamic>> pitMap = {};
       final Map<int, String?> updateTimeMap = {};
@@ -202,13 +206,18 @@ class _PitDataScreenState extends State<PitDataScreen> with LiveRefresh<PitDataS
     try {
       final settings = await widget.apiService.fetchSettings();
       final currentYear = settings?.year ?? DateTime.now().year;
-      final onlineTargetKey = _selectedEventKey.isNotEmpty ? _selectedEventKey : (settings?.eventKey ?? '');
+      final onlineTargetKey = _selectedEventKey == 'all'
+          ? ''
+          : (_selectedEventKey.isNotEmpty ? _selectedEventKey : (settings?.eventKey ?? ''));
 
       final results = await Future.wait([
         widget.apiService.fetchPitConfig(),
         widget.apiService.fetchPitScoutingEntries(),
         widget.apiService.fetchEvents(year: currentYear),
-        widget.apiService.fetchTeams(onlineTargetKey),
+        if (_selectedEventKey == 'all')
+          Future.value(<TeamModel>[])
+        else
+          widget.apiService.fetchTeams(onlineTargetKey),
       ]);
 
       final pitCfg = results[0] as ScoutingConfigModel?;
@@ -286,9 +295,9 @@ class _PitDataScreenState extends State<PitDataScreen> with LiveRefresh<PitDataS
       if (mounted) {
         setState(() {
           _pitConfig = pitCfg ?? _pitConfig;
-          if (rawList.isNotEmpty) _rawPitEntries = rawList;
+          if (rawList.isNotEmpty || _selectedEventKey == 'all') _rawPitEntries = rawList;
           if (fields.isNotEmpty) _quickFieldOptions = fields;
-          if (items.isNotEmpty) _coverageList = items;
+          if (items.isNotEmpty || _selectedEventKey == 'all') _coverageList = items;
           if (events.isNotEmpty) _events = events;
           if (_selectedEventKey.isEmpty) {
             _selectedEventKey = onlineTargetKey;
@@ -501,7 +510,9 @@ class _PitDataScreenState extends State<PitDataScreen> with LiveRefresh<PitDataS
                 const SizedBox(height: 12),
                 // Event selector
                 DropdownButtonFormField<String>(
-                  initialValue: _events.any((e) => e.eventKey == _selectedEventKey) ? _selectedEventKey : (_events.isNotEmpty ? _events.first.eventKey : ''),
+                  initialValue: _selectedEventKey == 'all' || _events.any((e) => e.eventKey == _selectedEventKey)
+                      ? _selectedEventKey
+                      : (_events.isNotEmpty ? _events.first.eventKey : 'all'),
                   decoration: InputDecoration(
                     labelText: 'Event',
                     prefixIcon: const Icon(Icons.event_rounded, size: 20),
@@ -511,10 +522,13 @@ class _PitDataScreenState extends State<PitDataScreen> with LiveRefresh<PitDataS
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   ),
                   isExpanded: true,
-                  items: _events.map((e) => DropdownMenuItem(
-                        value: e.eventKey,
-                        child: Text('${e.name} (${e.eventKey})', overflow: TextOverflow.ellipsis),
-                      )).toList(),
+                  items: [
+                    const DropdownMenuItem(value: 'all', child: Text('All Events')),
+                    ..._events.map((e) => DropdownMenuItem(
+                          value: e.eventKey,
+                          child: Text('${e.name} (${e.eventKey})', overflow: TextOverflow.ellipsis),
+                        )),
+                  ],
                   onChanged: (val) {
                     if (val != null) {
                       setState(() => _selectedEventKey = val);
@@ -760,6 +774,30 @@ class _PitDataScreenState extends State<PitDataScreen> with LiveRefresh<PitDataS
                                       color: primaryTextColor,
                                     ),
                                   ),
+                                  if (_selectedEventKey == 'all' &&
+                                      item.entryEventKey != null &&
+                                      item.entryEventKey!.isNotEmpty) ...[
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: ObsidianUITheme.secondaryAccent.withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          item.entryEventKey!,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: ObsidianUITheme.secondaryAccent,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                   const Spacer(),
                                   if (hasConflict && widget.apiService.isAdmin) ...[
                                     InkWell(
@@ -1059,6 +1097,8 @@ class _PitDataScreenState extends State<PitDataScreen> with LiveRefresh<PitDataS
                           child: Column(
                             children: [
                               _buildDetailRow('Status', 'Complete', ObsidianUITheme.defaultPrimaryAccent, secondaryTextColor),
+                              if (item.entryEventKey != null && item.entryEventKey!.isNotEmpty)
+                                _buildDetailRow('Event', item.entryEventKey!, primaryTextColor, secondaryTextColor),
                               if (item.scoutUsername != null)
                                 _buildDetailRow('Scouted By', item.scoutUsername!, primaryTextColor, secondaryTextColor),
                               if (item.lastUpdated != null)

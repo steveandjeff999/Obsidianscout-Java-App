@@ -47,7 +47,21 @@ class _TeamsListScreenState extends State<TeamsListScreen> with LiveRefresh<Team
   @override
   void initState() {
     super.initState();
+    widget.apiService.settingsNotifier.addListener(_onSettingsChanged);
     _loadTeams();
+  }
+
+  @override
+  void dispose() {
+    widget.apiService.settingsNotifier.removeListener(_onSettingsChanged);
+    super.dispose();
+  }
+
+  void _onSettingsChanged() {
+    if (mounted) {
+      setState(() {});
+      _loadTeams();
+    }
   }
 
   @override
@@ -78,6 +92,7 @@ class _TeamsListScreenState extends State<TeamsListScreen> with LiveRefresh<Team
 
     // 2. Background Revalidation
     try {
+      await widget.apiService.fetchSettings();
       final eventKey = widget.apiService.currentSettings?.eventKey ?? await widget.apiService.fetchCurrentEventKey();
       final teams = await widget.apiService.fetchTeams(eventKey);
       if (mounted) {
@@ -294,7 +309,7 @@ class _TeamsListScreenState extends State<TeamsListScreen> with LiveRefresh<Team
     final secondaryTextColor = ObsidianUITheme.getSecondaryTextColor(context);
     final hasStats = (team.epa != null && _effectiveUseEpa) ||
         (team.xP != null && _effectiveUsexP) ||
-        team.opr != null ||
+        (team.opr != null && _effectiveUseOpr) ||
         team.averagePoints != null;
 
     return ObsidianGlassCard(

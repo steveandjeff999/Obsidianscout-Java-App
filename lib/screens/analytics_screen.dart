@@ -38,11 +38,28 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> with LiveRefresh<Anal
   bool _loading = true;
   bool _usePrescout = false;
   List<AnalyticsWidgetModel> _widgets = [];
+  String _lastEventKey = '';
 
   @override
   void initState() {
     super.initState();
+    _lastEventKey = (widget.apiService.currentSettings?.eventKey ?? '').trim().toLowerCase();
+    widget.apiService.settingsNotifier.addListener(_onSettingsChanged);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.apiService.settingsNotifier.removeListener(_onSettingsChanged);
+    super.dispose();
+  }
+
+  void _onSettingsChanged() {
+    final nextEventKey = (widget.apiService.currentSettings?.eventKey ?? '').trim().toLowerCase();
+    if (nextEventKey != _lastEventKey) {
+      _lastEventKey = nextEventKey;
+      if (mounted) _load();
+    }
   }
 
   @override

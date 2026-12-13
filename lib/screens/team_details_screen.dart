@@ -49,6 +49,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
   Duration get liveMinInterval => const Duration(seconds: 10);
 
   late TabController _tabController;
+  late TeamModel _team;
   bool _isLoading = true;
 
   ScoutingConfigModel? _matchConfig;
@@ -75,8 +76,17 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
   @override
   void initState() {
     super.initState();
+    _team = widget.team;
     _tabController = TabController(length: 7, vsync: this);
     _loadData();
+  }
+
+  @override
+  void didUpdateWidget(covariant TeamDetailsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.team != oldWidget.team) {
+      _team = widget.team;
+    }
   }
 
   @override
@@ -97,13 +107,23 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
         widget.apiService.fetchScoutingEntries(),
         widget.apiService.fetchPitScoutingEntries(),
         widget.apiService.fetchQualScoutingEntries(),
+        widget.apiService.fetchSettings(),
+        widget.apiService.fetchTeams(resolvedEvent),
       ]);
 
       _matchConfig = results[0] as ScoutingConfigModel?;
       _pitConfig = results[1] as ScoutingConfigModel?;
 
       final allMatches = results[2] as List<MatchModel>;
-      final teamNumStr = widget.team.teamNumber.toString();
+      final refreshedTeams = results[7] as List<TeamModel>;
+      final refreshedMatch = refreshedTeams.cast<TeamModel?>().firstWhere(
+            (t) => t?.teamNumber == _team.teamNumber,
+            orElse: () => null,
+          );
+      if (refreshedMatch != null) {
+        _team = refreshedMatch;
+      }
+      final teamNumStr = _team.teamNumber.toString();
 
       final rawScouting = results[3] as List<dynamic>;
       final rawPit = results[4] as List<dynamic>;
@@ -114,7 +134,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
           .map((e) => Map<String, dynamic>.from(e))
           .where((e) {
             final t = e['targetTeamNumber'] ?? (e['data'] is Map ? e['data']['targetTeamNumber'] : null);
-            return t == widget.team.teamNumber || t.toString() == teamNumStr;
+            return t == _team.teamNumber || t.toString() == teamNumStr;
           })
           .toList();
 
@@ -123,7 +143,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
           .map((e) => Map<String, dynamic>.from(e))
           .where((e) {
             final t = e['targetTeamNumber'] ?? (e['data'] is Map ? e['data']['targetTeamNumber'] : null);
-            return t == widget.team.teamNumber || t.toString() == teamNumStr;
+            return t == _team.teamNumber || t.toString() == teamNumStr;
           })
           .toList();
 
@@ -132,7 +152,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
           .map((e) => Map<String, dynamic>.from(e))
           .where((e) {
             final t = e['targetTeamNumber'] ?? (e['data'] is Map ? e['data']['targetTeamNumber'] : null);
-            return t == widget.team.teamNumber || t.toString() == teamNumStr;
+            return t == _team.teamNumber || t.toString() == teamNumStr;
           })
           .toList();
 
@@ -158,7 +178,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
             'eventKey': entry['eventKey'] ?? resolvedEvent,
             'matchNumber': matchNum,
             'compLevel': isPrescout ? 'practice' : null,
-            'redTeams': [widget.team.teamKey.isNotEmpty ? widget.team.teamKey : 'frc$teamNumStr'],
+            'redTeams': [_team.teamKey.isNotEmpty ? _team.teamKey : 'frc$teamNumStr'],
             'blueTeams': <String>[],
           }));
           existingKeys.add(matchKey);
@@ -169,7 +189,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
             'eventKey': resolvedEvent,
             'matchNumber': matchNum,
             'compLevel': isPrescout ? 'practice' : 'qm',
-            'redTeams': [widget.team.teamKey.isNotEmpty ? widget.team.teamKey : 'frc$teamNumStr'],
+            'redTeams': [_team.teamKey.isNotEmpty ? _team.teamKey : 'frc$teamNumStr'],
             'blueTeams': <String>[],
           }));
           existingNumbers.add(matchNum);
@@ -198,7 +218,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
 
   void _computeAnalytics() {
     if (_matchEntries.isEmpty || _matchConfig == null) {
-      _avgTotalScore = widget.team.averagePoints ?? 0.0;
+      _avgTotalScore = _team.averagePoints ?? 0.0;
       return;
     }
 
@@ -282,7 +302,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
     }
 
     final n = _matchEntries.length;
-    _avgTotalScore = n > 0 ? (totalScoreSum / n) : (widget.team.averagePoints ?? 0.0);
+    _avgTotalScore = n > 0 ? (totalScoreSum / n) : (_team.averagePoints ?? 0.0);
     _avgAutoScore = n > 0 ? (autoSum / n) : 0.0;
     _avgTeleopScore = n > 0 ? (teleopSum / n) : 0.0;
     _avgEndgameScore = n > 0 ? (endgameSum / n) : 0.0;
@@ -397,14 +417,14 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
                         _buildMatchesTab(context),
                         _buildPitTab(context),
                         _buildRecordsTab(context),
-                        TeamSeasonSection(apiService: widget.apiService, teamNumber: widget.team.teamNumber),
-                        TeamPhotoHistorySection(apiService: widget.apiService, teamNumber: widget.team.teamNumber),
+                        TeamSeasonSection(apiService: widget.apiService, teamNumber: _team.teamNumber),
+                        TeamPhotoHistorySection(apiService: widget.apiService, teamNumber: _team.teamNumber),
                         ListView(
                           padding: const EdgeInsets.all(12),
                           children: [
                             PickCommentsSection(
                               apiService: widget.apiService,
-                              teamNumber: widget.team.teamNumber,
+                              teamNumber: _team.teamNumber,
                               eventKey: widget.eventKey ?? widget.apiService.currentSettings?.eventKey,
                             ),
                           ],
@@ -419,7 +439,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
   }
 
   Widget _buildAppBar(BuildContext context, Color primaryColor, Color secondaryColor) {
-    final team = widget.team;
+    final team = _team;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8.0, 8.0, 16.0, 4.0),
       child: Row(
@@ -482,7 +502,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
   bool get _isFtc => widget.apiService.currentProgram.toUpperCase() == 'FTC';
   bool get _effectiveUseEpa => !_isFtc && (widget.apiService.currentSettings?.useStatboticsEpa ?? false);
   bool get _effectiveUsexP => !_isFtc && (widget.apiService.currentSettings?.useMatch13xP ?? false);
-  bool get _effectiveUseOpr => widget.apiService.currentSettings?.useTbaOpr ?? true;
+  bool get _effectiveUseOpr => widget.apiService.currentSettings?.useTbaOpr ?? false;
 
   // ─────────────────────────────────────────────────────────────────────────────
   // Tab 1: Analytics
@@ -504,15 +524,15 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
             child: Row(
               children: [
                 if (_effectiveUseEpa) ...[
-                  Expanded(child: _statCard(context.tr('team_details.epa', 'EPA'), widget.team.epa?.toStringAsFixed(1) ?? '--', Colors.amber, Icons.electric_bolt_rounded)),
+                  Expanded(child: _statCard(context.tr('team_details.epa', 'EPA'), _team.epa?.toStringAsFixed(1) ?? '--', Colors.amber, Icons.electric_bolt_rounded)),
                   const SizedBox(width: 8),
                 ],
                 if (_effectiveUsexP) ...[
-                  Expanded(child: _statCard(context.tr('team_details.xP', 'xP'), widget.team.xP?.toStringAsFixed(1) ?? '--', Colors.purpleAccent, Icons.bolt_rounded)),
+                  Expanded(child: _statCard(context.tr('team_details.xP', 'xP'), _team.xP?.toStringAsFixed(1) ?? '--', Colors.purpleAccent, Icons.bolt_rounded)),
                   const SizedBox(width: 8),
                 ],
                 if (_effectiveUseOpr) ...[
-                  Expanded(child: _statCard(context.tr('team_details.opr', 'OPR'), widget.team.opr?.toStringAsFixed(1) ?? '--', ObsidianUITheme.primaryAccent, Icons.leaderboard_rounded)),
+                  Expanded(child: _statCard(context.tr('team_details.opr', 'OPR'), _team.opr?.toStringAsFixed(1) ?? '--', ObsidianUITheme.primaryAccent, Icons.leaderboard_rounded)),
                   const SizedBox(width: 8),
                 ],
                 Expanded(child: _statCard(context.tr('team_details.avg_points', 'AVG PTS'), _avgTotalScore > 0 ? _avgTotalScore.toStringAsFixed(1) : '--', ObsidianUITheme.secondaryAccent, Icons.stars_rounded)),
@@ -1031,7 +1051,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
   Widget _buildMatchesTab(BuildContext context) {
     final primaryTextColor = ObsidianUITheme.getPrimaryTextColor(context);
     final secondaryTextColor = ObsidianUITheme.getSecondaryTextColor(context);
-    final teamNumStr = widget.team.teamNumber.toString();
+    final teamNumStr = _team.teamNumber.toString();
 
     final qualCount = _teamMatches.where((m) => m.compLevel.toLowerCase() == 'qm' || m.compLevel.toLowerCase() == 'qual').length;
     final playoffCount = _teamMatches.where((m) => ['playoff', 'qf', 'sf', 'f'].contains(m.compLevel.toLowerCase())).length;
@@ -1048,7 +1068,7 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
 
     return Column(
       children: [
-        TeamSosCard(apiService: widget.apiService, teamNumber: widget.team.teamNumber, eventKey: widget.eventKey),
+        TeamSosCard(apiService: widget.apiService, teamNumber: _team.teamNumber, eventKey: widget.eventKey),
         // Comp Level Filter Chips
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
