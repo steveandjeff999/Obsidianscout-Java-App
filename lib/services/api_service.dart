@@ -28,6 +28,7 @@ import '../models/redis_models.dart';
 import '../models/security_models.dart';
 import 'security_pow.dart';
 import 'server_compat.dart';
+import '../theme/obsidian_tokens.dart';
 import '../theme/obsidian_ui_theme.dart';
 import '../data/local_store.dart';
 import 'net/server_file_cache.dart';
@@ -134,6 +135,8 @@ class ApiService {
   final ValueNotifier<AppSettingsModel?> settingsNotifier =
       ValueNotifier<AppSettingsModel?>(null);
 
+  final ValueNotifier<ObsidianThemeMode> obsidianThemeModeNotifier =
+      ValueNotifier<ObsidianThemeMode>(ObsidianThemeMode.defaultTheme);
   final ValueNotifier<ThemeMode> themeNotifier =
       ValueNotifier<ThemeMode>(ThemeMode.dark);
   final ValueNotifier<bool> useServerCustomThemeNotifier =
@@ -280,6 +283,7 @@ class ApiService {
   Stream<String> get onSessionRevoked => _sessionRevokedController.stream;
   /// The server refused a request because this network is temporarily blocked.
   Stream<IpBlockInfo> get onIpBlocked => _ipBlockedController.stream;
+  ObsidianThemeMode get obsidianThemeMode => obsidianThemeModeNotifier.value;
   ThemeMode get themeMode => themeNotifier.value;
   bool get useServerCustomTheme => useServerCustomThemeNotifier.value;
   ThemePresetModel? get currentCustomTheme => customThemeNotifier.value;
@@ -298,10 +302,24 @@ class ApiService {
   Duration get heavyRequestTimeout =>
       Duration(seconds: (_requestTimeoutSeconds * 2).clamp(8, 60));
 
-  Future<void> setThemeMode(ThemeMode mode) async {
-    themeNotifier.value = mode;
+  Future<void> setObsidianThemeMode(ObsidianThemeMode mode) async {
+    obsidianThemeModeNotifier.value = mode;
+    ObsidianUITheme.setUseDefaultDarkPalette(mode == ObsidianThemeMode.defaultTheme);
+    themeNotifier.value = mode.materialThemeMode;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(keyThemeMode, mode.name);
+    await prefs.setString(keyThemeMode, mode.storageKey);
+  }
+
+  Future<void> cycleThemeMode() =>
+      setObsidianThemeMode(obsidianThemeMode.nextToggleMode);
+
+  Future<void> setThemeMode(ThemeMode mode) {
+    final mapped = switch (mode) {
+      ThemeMode.light => ObsidianThemeMode.light,
+      ThemeMode.system => ObsidianThemeMode.system,
+      ThemeMode.dark => ObsidianThemeMode.dark,
+    };
+    return setObsidianThemeMode(mapped);
   }
 
   Future<void> setUseServerCustomTheme(bool enabled) async {
@@ -467,14 +485,10 @@ class ApiService {
       await prefs.setString(keyDeviceId, _deviceId!);
     }
 
-    final savedThemeStr = prefs.getString(keyThemeMode) ?? 'dark';
-    if (savedThemeStr == 'light') {
-      themeNotifier.value = ThemeMode.light;
-    } else if (savedThemeStr == 'system') {
-      themeNotifier.value = ThemeMode.system;
-    } else {
-      themeNotifier.value = ThemeMode.dark;
-    }
+    final mode = ObsidianThemeMode.fromStorage(prefs.getString(keyThemeMode));
+    obsidianThemeModeNotifier.value = mode;
+    ObsidianUITheme.setUseDefaultDarkPalette(mode == ObsidianThemeMode.defaultTheme);
+    themeNotifier.value = mode.materialThemeMode;
 
     final savedLocaleStr = prefs.getString(keyLocale);
     if (savedLocaleStr != null &&

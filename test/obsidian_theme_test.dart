@@ -32,16 +32,60 @@ void main() {
   test('Default preset with shipped values uses the site look, 999px is ignored', () {
     final preset = ThemePresetModel.fromJson({
       'name': 'Default',
-      'darkBg': '#09090b',
-      'lightBg': '#ffffff',
+      'darkBg': '',
+      'lightBg': '',
       'darkAccent': '#3ccfc0',
       'lightAccent': '#0b8f88',
       'btnRadius': '999px',
     });
     ObsidianUITheme.setCustomTheme(preset);
     expect(ObsidianUITheme.activeCustomTheme, isNull);
+    expect(ObsidianUITheme.defaultTheme.scaffoldBackgroundColor, ObsidianTokens.defaultDark.bg);
+    expect(ObsidianUITheme.defaultTheme.colorScheme.primary, ObsidianTokens.defaultDark.accent);
     expect(ObsidianUITheme.lightTheme.scaffoldBackgroundColor, ObsidianTokens.light.bg);
     expect(ObsidianUITheme.controlRadius(dark: true), ObsidianTokens.radiusSm);
+  });
+
+  test('ObsidianTokens.defaultDark and ObsidianThemeMode cycling match website defaults', () {
+    expect(ObsidianTokens.defaultDark.bg, const Color(0xFF222327));
+    expect(ObsidianTokens.defaultDark.surface, const Color(0xFF2B2C32));
+    expect(ObsidianTokens.defaultDark.accent, const Color(0xFF7065A2));
+
+    expect(ObsidianThemeMode.fromStorage(null), ObsidianThemeMode.defaultTheme);
+    expect(ObsidianThemeMode.fromStorage(''), ObsidianThemeMode.defaultTheme);
+    expect(ObsidianThemeMode.fromStorage('default'), ObsidianThemeMode.defaultTheme);
+    expect(ObsidianThemeMode.fromStorage('dark'), ObsidianThemeMode.dark);
+    expect(ObsidianThemeMode.fromStorage('light'), ObsidianThemeMode.light);
+    expect(ObsidianThemeMode.fromStorage('system'), ObsidianThemeMode.system);
+
+    expect(ObsidianThemeMode.defaultTheme.nextToggleMode, ObsidianThemeMode.dark);
+    expect(ObsidianThemeMode.dark.nextToggleMode, ObsidianThemeMode.light);
+    expect(ObsidianThemeMode.light.nextToggleMode, ObsidianThemeMode.defaultTheme);
+  });
+
+  test('Default preset per-field overrides allow #ffffff and #09090b while leaving untouched fields to base theme', () {
+    final preset = ThemePresetModel.fromJson({
+      'name': 'Default',
+      'darkAccent': '#ffffff',
+      'darkBg': '#09090b',
+      'lightBg': '#ffffff',
+      'darkCard': '#111116',
+    });
+    ObsidianUITheme.setCustomTheme(preset);
+
+    final defDark = ObsidianUITheme.defaultTheme;
+    expect(defDark.colorScheme.primary, const Color(0xFFFFFFFF));
+    expect(defDark.colorScheme.onPrimary, const Color(0xFF09090B));
+    expect(defDark.scaffoldBackgroundColor, const Color(0xFF09090B));
+    expect(defDark.colorScheme.secondary, ObsidianTokens.defaultDark.accent2);
+
+    final stdDark = ObsidianUITheme.darkTheme;
+    expect(stdDark.colorScheme.primary, const Color(0xFFFFFFFF));
+    expect(stdDark.colorScheme.secondary, ObsidianTokens.dark.accent2);
+
+    final light = ObsidianUITheme.lightTheme;
+    expect(light.scaffoldBackgroundColor, const Color(0xFFFFFFFF));
+    expect(light.colorScheme.primary, ObsidianTokens.light.accent);
   });
 
   test('a named preset keeps its colors and corners', () {
@@ -51,6 +95,7 @@ void main() {
       'btnRadius': '12px',
     });
     ObsidianUITheme.setCustomTheme(preset);
+    expect(ObsidianUITheme.defaultTheme.colorScheme.primary, const Color(0xFFFF0000));
     expect(ObsidianUITheme.darkTheme.colorScheme.primary, const Color(0xFFFF0000));
     expect(ObsidianUITheme.controlRadius(dark: true), 12.0);
     expect(ObsidianUITheme.containerRadius(dark: true), 12.0);

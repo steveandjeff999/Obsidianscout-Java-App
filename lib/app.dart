@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
 import 'services/api_service.dart';
 import 'shell/main_shell.dart';
+import 'theme/obsidian_tokens.dart';
 import 'theme/obsidian_ui_theme.dart';
 import 'widgets/obsidian_feedback.dart';
 import 'widgets/system_inset_guard.dart';
@@ -16,6 +17,7 @@ class ObsidianscoutApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([
+        apiService.obsidianThemeModeNotifier,
         apiService.themeNotifier,
         apiService.useServerCustomThemeNotifier,
         apiService.customThemeNotifier,
@@ -35,7 +37,9 @@ class ObsidianscoutApp extends StatelessWidget {
           title: 'ObsidianScout',
           debugShowCheckedModeBanner: false,
           theme: ObsidianUITheme.lightTheme,
-          darkTheme: ObsidianUITheme.darkTheme,
+          darkTheme: apiService.obsidianThemeMode == ObsidianThemeMode.defaultTheme
+              ? ObsidianUITheme.defaultTheme
+              : ObsidianUITheme.darkTheme,
           themeMode: apiService.themeMode,
           locale: apiService.currentLocale,
           supportedLocales: const [

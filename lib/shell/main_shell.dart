@@ -27,6 +27,7 @@ import '../services/notification_websocket_service.dart';
 import '../services/watch_scout_bridge.dart';
 import '../theme/obsidian_page_transitions.dart';
 import '../theme/obsidian_responsive.dart';
+import '../theme/obsidian_tokens.dart';
 import '../theme/obsidian_ui_theme.dart';
 import '../widgets/slack_banner_overlay.dart';
 import '../widgets/app_update_dialog.dart';
@@ -1207,8 +1208,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             const SingleActivator(LogicalKeyboardKey.digit8, control: true): () => _switchToTabNumber(8),
             const SingleActivator(LogicalKeyboardKey.digit9, control: true): _switchToLastTab,
             const SingleActivator(LogicalKeyboardKey.keyT, control: true, shift: true): () {
-              final next = widget.apiService.themeMode == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;
-              widget.apiService.setThemeMode(next);
+              widget.apiService.cycleThemeMode();
             },
             const SingleActivator(LogicalKeyboardKey.keyQ, control: true): _openQrScanner,
             const SingleActivator(LogicalKeyboardKey.keyK, control: true): _openPageSearch,
@@ -1224,8 +1224,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             const SingleActivator(LogicalKeyboardKey.digit8, control: true): () => _navigateScreen(9),
             const SingleActivator(LogicalKeyboardKey.digit9, control: true): () => _navigateScreen(5),
             const SingleActivator(LogicalKeyboardKey.keyT, control: true): () {
-              final next = widget.apiService.themeMode == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;
-              widget.apiService.setThemeMode(next);
+              widget.apiService.cycleThemeMode();
             },
             const SingleActivator(LogicalKeyboardKey.keyQ, control: true): _openQrScanner,
             const SingleActivator(LogicalKeyboardKey.keyK, control: true): _openPageSearch,
@@ -1267,23 +1266,20 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                               subtitle: context.tr(ShellScreenRegistry.getSubtitleKey(_currentIndex)),
                               isOnline: _isOnline,
                               actions: [
-                                IconButton(
-                                  icon: Icon(
-                                    widget.apiService.themeMode == ThemeMode.light
-                                        ? Icons.dark_mode_rounded
-                                        : Icons.light_mode_rounded,
-                                    color: widget.apiService.themeMode == ThemeMode.light
-                                        ? ObsidianUITheme.defaultPrimaryAccent
-                                        : ObsidianUITheme.warningOrange,
-                                  ),
-                                  tooltip: widget.apiService.themeMode == ThemeMode.light
-                                      ? 'Switch to Dark Mode'
-                                      : 'Switch to Light Mode',
-                                  onPressed: () {
-                                    final nextMode = widget.apiService.themeMode == ThemeMode.light
-                                        ? ThemeMode.dark
-                                        : ThemeMode.light;
-                                    widget.apiService.setThemeMode(nextMode);
+                                ValueListenableBuilder<ObsidianThemeMode>(
+                                  valueListenable: widget.apiService.obsidianThemeModeNotifier,
+                                  builder: (ctx, mode, _) {
+                                    final color = switch (mode) {
+                                      ObsidianThemeMode.defaultTheme => ObsidianTokens.defaultDark.accent2,
+                                      ObsidianThemeMode.dark => ObsidianUITheme.defaultPrimaryAccent,
+                                      ObsidianThemeMode.light => ObsidianUITheme.warningOrange,
+                                      ObsidianThemeMode.system => ObsidianUITheme.getPrimaryAccent(ctx),
+                                    };
+                                    return IconButton(
+                                      icon: Icon(mode.icon, color: color),
+                                      tooltip: 'Theme: ${mode.displayLabel} — Switch to ${mode.nextToggleMode.displayLabel}',
+                                      onPressed: widget.apiService.cycleThemeMode,
+                                    );
                                   },
                                 ),
                                 Builder(

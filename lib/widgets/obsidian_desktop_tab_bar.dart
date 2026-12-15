@@ -199,27 +199,23 @@ class _ObsidianDesktopTabBarState extends State<ObsidianDesktopTabBar> {
             ),
 
           // Theme Switcher Button
-          IconButton(
-            icon: Icon(
-              widget.apiService.themeMode == ThemeMode.light
-                  ? Icons.dark_mode_rounded
-                  : Icons.light_mode_rounded,
-              size: 17.0,
-              color: widget.apiService.themeMode == ThemeMode.light
-                  ? ObsidianUITheme.defaultPrimaryAccent
-                  : ObsidianUITheme.warningOrange,
-            ),
-            tooltip: widget.apiService.themeMode == ThemeMode.light
-                ? 'Switch to Dark Mode (Ctrl+T)'
-                : 'Switch to Light Mode (Ctrl+T)',
-            onPressed: () {
-              final nextMode = widget.apiService.themeMode == ThemeMode.light
-                  ? ThemeMode.dark
-                  : ThemeMode.light;
-              widget.apiService.setThemeMode(nextMode);
+          ValueListenableBuilder<ObsidianThemeMode>(
+            valueListenable: widget.apiService.obsidianThemeModeNotifier,
+            builder: (ctx, mode, _) {
+              final color = switch (mode) {
+                ObsidianThemeMode.defaultTheme => ObsidianTokens.defaultDark.accent2,
+                ObsidianThemeMode.dark => ObsidianUITheme.defaultPrimaryAccent,
+                ObsidianThemeMode.light => ObsidianUITheme.warningOrange,
+                ObsidianThemeMode.system => ObsidianUITheme.getPrimaryAccent(ctx),
+              };
+              return IconButton(
+                icon: Icon(mode.icon, size: 17.0, color: color),
+                tooltip: 'Theme: ${mode.displayLabel} — Switch to ${mode.nextToggleMode.displayLabel} (Ctrl+T)',
+                onPressed: widget.apiService.cycleThemeMode,
+                constraints: const BoxConstraints(minWidth: 32.0, minHeight: 32.0),
+                padding: const EdgeInsets.only(right: 6.0),
+              );
             },
-            constraints: const BoxConstraints(minWidth: 32.0, minHeight: 32.0),
-            padding: const EdgeInsets.only(right: 6.0),
           ),
         ],
       ),

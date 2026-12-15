@@ -188,27 +188,23 @@ class _ObsidianDesktopAppBarState extends State<ObsidianDesktopAppBar> {
             ),
 
           // Theme Switcher Button
-          IconButton(
-            icon: Icon(
-              widget.apiService.themeMode == ThemeMode.light
-                  ? Icons.dark_mode_rounded
-                  : Icons.light_mode_rounded,
-              size: 19.0,
-              color: widget.apiService.themeMode == ThemeMode.light
-                  ? ObsidianUITheme.defaultPrimaryAccent
-                  : ObsidianUITheme.warningOrange,
-            ),
-            tooltip: widget.apiService.themeMode == ThemeMode.light
-                ? 'Switch to Dark Mode'
-                : 'Switch to Light Mode',
-            onPressed: () {
-              final nextMode = widget.apiService.themeMode == ThemeMode.light
-                  ? ThemeMode.dark
-                  : ThemeMode.light;
-              widget.apiService.setThemeMode(nextMode);
+          ValueListenableBuilder<ObsidianThemeMode>(
+            valueListenable: widget.apiService.obsidianThemeModeNotifier,
+            builder: (ctx, mode, _) {
+              final color = switch (mode) {
+                ObsidianThemeMode.defaultTheme => ObsidianTokens.defaultDark.accent2,
+                ObsidianThemeMode.dark => ObsidianUITheme.defaultPrimaryAccent,
+                ObsidianThemeMode.light => ObsidianUITheme.warningOrange,
+                ObsidianThemeMode.system => ObsidianUITheme.getPrimaryAccent(ctx),
+              };
+              return IconButton(
+                icon: Icon(mode.icon, size: 19.0, color: color),
+                tooltip: 'Theme: ${mode.displayLabel} — Switch to ${mode.nextToggleMode.displayLabel}',
+                onPressed: widget.apiService.cycleThemeMode,
+                constraints: const BoxConstraints(minWidth: 34.0, minHeight: 34.0),
+                padding: EdgeInsets.zero,
+              );
             },
-            constraints: const BoxConstraints(minWidth: 34.0, minHeight: 34.0),
-            padding: EdgeInsets.zero,
           ),
         ],
       ),

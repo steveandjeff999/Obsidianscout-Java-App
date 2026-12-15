@@ -861,17 +861,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                              'Choose dark, light, or follow device system theme.',
+                              'Choose default (dark grey), dark, light, or follow device system theme.',
                               style: TextStyle(
                                   fontSize: 12, color: secondaryTextColor)),
                         ],
                       ),
                     ),
                     const SizedBox(width: 12),
-                    ValueListenableBuilder<ThemeMode>(
-                      valueListenable: widget.apiService.themeNotifier,
+                    ValueListenableBuilder<ObsidianThemeMode>(
+                      valueListenable: widget.apiService.obsidianThemeModeNotifier,
                       builder: (context, currentMode, _) {
-                        return DropdownButton<ThemeMode>(
+                        return DropdownButton<ObsidianThemeMode>(
                           isExpanded: true,
                           value: currentMode,
                           dropdownColor:
@@ -884,18 +884,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               color: ObsidianUITheme.getPrimaryAccent(context)),
                           items: const [
                             DropdownMenuItem(
-                                value: ThemeMode.dark,
+                                value: ObsidianThemeMode.defaultTheme,
+                                child: Text('Default (Dark Grey)')),
+                            DropdownMenuItem(
+                                value: ObsidianThemeMode.dark,
                                 child: Text('Dark Mode')),
                             DropdownMenuItem(
-                                value: ThemeMode.light,
+                                value: ObsidianThemeMode.light,
                                 child: Text('Light Mode')),
                             DropdownMenuItem(
-                                value: ThemeMode.system,
+                                value: ObsidianThemeMode.system,
                                 child: Text('System Default')),
                           ],
                           onChanged: (newMode) async {
                             if (newMode != null) {
-                              await widget.apiService.setThemeMode(newMode);
+                              await widget.apiService.setObsidianThemeMode(newMode);
                             }
                           },
                         );

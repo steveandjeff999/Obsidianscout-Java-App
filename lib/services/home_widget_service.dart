@@ -124,7 +124,7 @@ class HomeWidgetService {
     api.outboxCount.addListener(_writeLocalStateSoon);
     api.outboxCount.addListener(requestRefresh);
     api.localeNotifier.addListener(_writeLocalStateSoon);
-    api.themeNotifier.addListener(_writeLocalStateSoon);
+    api.obsidianThemeModeNotifier.addListener(_writeLocalStateSoon);
 
     _openAppTimer ??= Timer.periodic(_openAppRefresh, (_) {
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed && api.isLoggedIn) requestRefresh();
@@ -229,11 +229,7 @@ class HomeWidgetService {
   Future<void> _writeLocalState() async {
     final api = _api;
     if (api == null) return;
-    final theme = switch (api.themeNotifier.value) {
-      ThemeMode.light => 'light',
-      ThemeMode.dark => 'dark',
-      ThemeMode.system => 'system',
-    };
+    final theme = api.obsidianThemeMode.storageKey;
     await HomeWidget.saveWidgetData<String>(
       keyLocal,
       jsonEncode({

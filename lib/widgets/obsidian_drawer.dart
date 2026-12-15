@@ -842,47 +842,50 @@ class _ObsidianNavigationDrawerState extends State<ObsidianNavigationDrawer> {
                       ),
                     ),
                   ),
-                  ListTile(
-                    dense: true,
-                    leading: Icon(
-                      apiService.themeMode == ThemeMode.light
-                          ? Icons.dark_mode_rounded
-                          : Icons.light_mode_rounded,
-                      color: apiService.themeMode == ThemeMode.light
-                          ? ObsidianUITheme.defaultPrimaryAccent
-                          : ObsidianUITheme.warningOrange,
-                      size: 22,
-                    ),
-                    title: Text(
-                      apiService.themeMode == ThemeMode.light
-                          ? 'Light Mode Active'
-                          : 'Dark Mode Active',
-                      style: TextStyle(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.9)
-                            : const Color(0xFF25252B),
-                        fontSize: 13.5,
-                      ),
-                    ),
-                    subtitle: Text(
-                      apiService.themeMode == ThemeMode.light
-                          ? 'Toggle dark mode'
-                          : 'Toggle light mode',
-                      style: TextStyle(color: sectionLabelColor, fontSize: 11),
-                    ),
-                    trailing: Switch.adaptive(
-                      value: apiService.themeMode == ThemeMode.light,
-                      activeThumbColor: ObsidianUITheme.defaultPrimaryAccent,
-                      onChanged: (value) {
-                        apiService.setThemeMode(
-                            value ? ThemeMode.light : ThemeMode.dark);
-                      },
-                    ),
-                    onTap: () {
-                      final nextMode = apiService.themeMode == ThemeMode.light
-                          ? ThemeMode.dark
-                          : ThemeMode.light;
-                      apiService.setThemeMode(nextMode);
+                  ValueListenableBuilder<ObsidianThemeMode>(
+                    valueListenable: apiService.obsidianThemeModeNotifier,
+                    builder: (ctx, mode, _) {
+                      final accent = ObsidianUITheme.getPrimaryAccent(ctx);
+                      final iconColor = switch (mode) {
+                        ObsidianThemeMode.defaultTheme => ObsidianTokens.defaultDark.accent2,
+                        ObsidianThemeMode.dark => ObsidianUITheme.defaultPrimaryAccent,
+                        ObsidianThemeMode.light => ObsidianUITheme.warningOrange,
+                        ObsidianThemeMode.system => accent,
+                      };
+                      return ListTile(
+                        dense: true,
+                        leading: Icon(mode.icon, color: iconColor, size: 22),
+                        title: Text(
+                          'Theme: ${mode.displayLabel}',
+                          style: TextStyle(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.9)
+                                : const Color(0xFF25252B),
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'Tap to switch to ${mode.nextToggleMode.displayLabel}',
+                          style: TextStyle(color: sectionLabelColor, fontSize: 11),
+                        ),
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(ObsidianTokens.radiusPill),
+                            border: Border.all(color: accent.withValues(alpha: 0.35)),
+                          ),
+                          child: Text(
+                            mode.displayLabel,
+                            style: TextStyle(
+                              color: accent,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        onTap: () => apiService.cycleThemeMode(),
+                      );
                     },
                   ),
                 ],

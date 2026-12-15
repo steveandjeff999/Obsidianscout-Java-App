@@ -1,5 +1,91 @@
 import 'package:flutter/material.dart';
 
+/// User-selected appearance mode.
+/// `defaultTheme` is the dark-grey + `#7065A2` purple default for new users.
+enum ObsidianThemeMode {
+  defaultTheme,
+  dark,
+  light,
+  system;
+
+  String get storageKey {
+    switch (this) {
+      case ObsidianThemeMode.defaultTheme:
+        return 'default';
+      case ObsidianThemeMode.dark:
+        return 'dark';
+      case ObsidianThemeMode.light:
+        return 'light';
+      case ObsidianThemeMode.system:
+        return 'system';
+    }
+  }
+
+  static ObsidianThemeMode fromStorage(String? value) {
+    switch (value) {
+      case 'dark':
+        return ObsidianThemeMode.dark;
+      case 'light':
+        return ObsidianThemeMode.light;
+      case 'system':
+        return ObsidianThemeMode.system;
+      case 'default':
+      default:
+        return ObsidianThemeMode.defaultTheme;
+    }
+  }
+
+  ObsidianThemeMode get nextToggleMode {
+    switch (this) {
+      case ObsidianThemeMode.defaultTheme:
+        return ObsidianThemeMode.dark;
+      case ObsidianThemeMode.dark:
+        return ObsidianThemeMode.light;
+      case ObsidianThemeMode.light:
+      case ObsidianThemeMode.system:
+        return ObsidianThemeMode.defaultTheme;
+    }
+  }
+
+  ThemeMode get materialThemeMode {
+    switch (this) {
+      case ObsidianThemeMode.defaultTheme:
+      case ObsidianThemeMode.dark:
+        return ThemeMode.dark;
+      case ObsidianThemeMode.light:
+        return ThemeMode.light;
+      case ObsidianThemeMode.system:
+        return ThemeMode.system;
+    }
+  }
+
+  String get displayLabel {
+    switch (this) {
+      case ObsidianThemeMode.defaultTheme:
+        return 'Default';
+      case ObsidianThemeMode.dark:
+        return 'Dark';
+      case ObsidianThemeMode.light:
+        return 'Light';
+      case ObsidianThemeMode.system:
+        return 'System';
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case ObsidianThemeMode.defaultTheme:
+        return Icons.contrast_rounded;
+      case ObsidianThemeMode.dark:
+        return Icons.dark_mode_rounded;
+      case ObsidianThemeMode.light:
+        return Icons.light_mode_rounded;
+      case ObsidianThemeMode.system:
+        return Icons.brightness_auto_rounded;
+    }
+  }
+}
+
 /// Design tokens mirrored from the website (css/base/variables.css and design.css).
 /// Warm greys in light mode, neutral greys in dark mode, one violet accent.
 @immutable
@@ -171,6 +257,27 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
     allianceBlue: Color(0xFF3B82F6),
     allianceRedSurface: Color(0x26EF4444),
     allianceBlueSurface: Color(0x263B82F6),
+  );
+
+  static const ObsidianTokens defaultDark = ObsidianTokens(
+    ink: Color(0xFFF2F1F6),
+    muted: Color(0xFFB5B3C2),
+    bg: Color(0xFF222327),
+    surface: Color(0xFF2B2C32),
+    surface2: Color(0xFF34353D),
+    surface3: Color(0xFF3E404A),
+    accent: Color(0xFF7065A2),
+    accent2: Color(0xFF968CC9),
+    accent3: Color(0xFFB4ACDC),
+    border: Color(0xFF42434E),
+    borderSubtle: Color(0xFF353640),
+    success: Color(0xFF47C997),
+    warning: Color(0xFFF4B947),
+    danger: Color(0xFFF27B7B),
+    allianceRed: Color(0xFFF25C5C),
+    allianceBlue: Color(0xFF4C8DF8),
+    allianceRedSurface: Color(0x2EF25C5C),
+    allianceBlueSurface: Color(0x2E4C8DF8),
   );
 
   /// Applies color-vision profile and high-contrast / safe-alliance overrides.

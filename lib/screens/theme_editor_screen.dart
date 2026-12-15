@@ -35,6 +35,39 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
   String _activeThemeName = 'Default';
   int _selectedPresetIndex = 0;
 
+  static const Map<String, Set<String>> _legacyDefaultDark = {
+    'accent': {'', '3ccfc0', '7065a2'},
+    'accent2': {'', 'f2a353', '968cc9'},
+    'accent3': {'', '6aa2ff', 'b4acdc'},
+    'ink': {'', 'f4f2ed', 'f2f1f6'},
+    'muted': {'', 'c3bfb8', 'b5b3c2'},
+    'card': {'', '111116', '2b2c32'},
+    'bg': {'', '222327'},
+  };
+
+  static const Map<String, Set<String>> _legacyDefaultLight = {
+    'accent': {'', '0b8f88', '5b4ec7'},
+    'accent2': {'', 'f28b35', '7065a2'},
+    'accent3': {'', '255a9c', '7d71dc'},
+    'ink': {'', '1d1a17', '1b1a17'},
+    'muted': {'', '5f5b55', '6e6b64'},
+    'card': {'', 'ffffff'},
+    'bg': {'', 'f6f1e8', 'f5f4f0'},
+  };
+
+  String _displayColorForForm(
+    String value,
+    bool isDefaultPreset,
+    Set<String> legacySet,
+    String fallback,
+  ) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return fallback;
+    final normalized = trimmed.replaceAll('#', '').toLowerCase();
+    if (isDefaultPreset && legacySet.contains(normalized)) return fallback;
+    return trimmed;
+  }
+
   // Active form state for selected preset
   late TextEditingController _lightAccentCtrl;
   late TextEditingController _lightAccent2Ctrl;
@@ -43,11 +76,11 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
   late TextEditingController _lightMutedCtrl;
   late TextEditingController _lightCardCtrl;
   late TextEditingController _lightBgCtrl;
-  String _lightRadius = '999px';
+  String _lightRadius = '4px';
   String _lightBgMode = 'solid'; // solid, gradient, preset
   String _lightBgSolid = '#f5f4f0';
   String _lightBgGrad1 = '#f5f4f0';
-  String _lightBgGrad2 = '#f7f6f2';
+  String _lightBgGrad2 = '#efede7';
   double _lightBgAngle = 135.0;
 
   late TextEditingController _darkAccentCtrl;
@@ -57,11 +90,11 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
   late TextEditingController _darkMutedCtrl;
   late TextEditingController _darkCardCtrl;
   late TextEditingController _darkBgCtrl;
-  String _darkRadius = '999px';
+  String _darkRadius = '4px';
   String _darkBgMode = 'solid'; // solid, gradient, preset
-  String _darkBgSolid = '#0e0e11';
-  String _darkBgGrad1 = '#0e0e11';
-  String _darkBgGrad2 = '#1c1c21';
+  String _darkBgSolid = '#222327';
+  String _darkBgGrad1 = '#222327';
+  String _darkBgGrad2 = '#2b2c32';
   double _darkBgAngle = 135.0;
 
   bool _previewIsDark = true;
@@ -83,13 +116,13 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
     _lightCardCtrl = TextEditingController(text: '#ffffff');
     _lightBgCtrl = TextEditingController(text: '#f5f4f0');
 
-    _darkAccentCtrl = TextEditingController(text: '#8b7cf6');
-    _darkAccent2Ctrl = TextEditingController(text: '#a39bd6');
-    _darkAccent3Ctrl = TextEditingController(text: '#b3a8fa');
-    _darkInkCtrl = TextEditingController(text: '#ececf1');
-    _darkMutedCtrl = TextEditingController(text: '#9b9ba6');
-    _darkCardCtrl = TextEditingController(text: '#16161a');
-    _darkBgCtrl = TextEditingController(text: '#0e0e11');
+    _darkAccentCtrl = TextEditingController(text: '#7065a2');
+    _darkAccent2Ctrl = TextEditingController(text: '#968cc9');
+    _darkAccent3Ctrl = TextEditingController(text: '#b4acdc');
+    _darkInkCtrl = TextEditingController(text: '#f2f1f6');
+    _darkMutedCtrl = TextEditingController(text: '#b5b3c2');
+    _darkCardCtrl = TextEditingController(text: '#2b2c32');
+    _darkBgCtrl = TextEditingController(text: '#222327');
   }
 
   @override
@@ -181,40 +214,47 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
   }
 
   void _populateFormFromPreset(ThemePresetModel preset) {
-    _lightAccentCtrl.text = preset.lightAccent.isNotEmpty ? preset.lightAccent : '#5b4ec7';
-    _lightAccent2Ctrl.text = preset.lightAccent2.isNotEmpty ? preset.lightAccent2 : '#7065a2';
-    _lightAccent3Ctrl.text = preset.lightAccent3.isNotEmpty ? preset.lightAccent3 : '#7d71dc';
-    _lightInkCtrl.text = preset.lightInk.isNotEmpty ? preset.lightInk : '#1b1a17';
-    _lightMutedCtrl.text = preset.lightMuted.isNotEmpty ? preset.lightMuted : '#6e6b64';
-    _lightCardCtrl.text = preset.lightCard.isNotEmpty ? preset.lightCard : '#ffffff';
-    _lightRadius = preset.lightRadius.isNotEmpty ? preset.lightRadius : (preset.btnRadius.isNotEmpty ? preset.btnRadius : '999px');
-    _parseAndPopulateBg(isDark: false, bgValue: preset.lightBg);
+    final isDefaultPreset = preset.name.isEmpty || preset.name == 'Default';
+    _lightAccentCtrl.text = _displayColorForForm(preset.lightAccent, isDefaultPreset, _legacyDefaultLight['accent']!, '#5b4ec7');
+    _lightAccent2Ctrl.text = _displayColorForForm(preset.lightAccent2, isDefaultPreset, _legacyDefaultLight['accent2']!, '#7065a2');
+    _lightAccent3Ctrl.text = _displayColorForForm(preset.lightAccent3, isDefaultPreset, _legacyDefaultLight['accent3']!, '#7d71dc');
+    _lightInkCtrl.text = _displayColorForForm(preset.lightInk, isDefaultPreset, _legacyDefaultLight['ink']!, '#1b1a17');
+    _lightMutedCtrl.text = _displayColorForForm(preset.lightMuted, isDefaultPreset, _legacyDefaultLight['muted']!, '#6e6b64');
+    _lightCardCtrl.text = _displayColorForForm(preset.lightCard, isDefaultPreset, _legacyDefaultLight['card']!, '#ffffff');
+    _lightRadius = preset.lightRadius.isNotEmpty ? preset.lightRadius : (preset.btnRadius.isNotEmpty ? preset.btnRadius : '4px');
+    _parseAndPopulateBg(
+      isDark: false,
+      bgValue: _displayColorForForm(preset.lightBg, isDefaultPreset, _legacyDefaultLight['bg']!, '#f5f4f0'),
+    );
 
-    _darkAccentCtrl.text = preset.darkAccent.isNotEmpty ? preset.darkAccent : '#8b7cf6';
-    _darkAccent2Ctrl.text = preset.darkAccent2.isNotEmpty ? preset.darkAccent2 : '#a39bd6';
-    _darkAccent3Ctrl.text = preset.darkAccent3.isNotEmpty ? preset.darkAccent3 : '#b3a8fa';
-    _darkInkCtrl.text = preset.darkInk.isNotEmpty ? preset.darkInk : '#ececf1';
-    _darkMutedCtrl.text = preset.darkMuted.isNotEmpty ? preset.darkMuted : '#9b9ba6';
-    _darkCardCtrl.text = preset.darkCard.isNotEmpty ? preset.darkCard : '#16161a';
-    _darkRadius = preset.darkRadius.isNotEmpty ? preset.darkRadius : (preset.btnRadius.isNotEmpty ? preset.btnRadius : '999px');
-    _parseAndPopulateBg(isDark: true, bgValue: preset.darkBg);
+    _darkAccentCtrl.text = _displayColorForForm(preset.darkAccent, isDefaultPreset, _legacyDefaultDark['accent']!, '#7065a2');
+    _darkAccent2Ctrl.text = _displayColorForForm(preset.darkAccent2, isDefaultPreset, _legacyDefaultDark['accent2']!, '#968cc9');
+    _darkAccent3Ctrl.text = _displayColorForForm(preset.darkAccent3, isDefaultPreset, _legacyDefaultDark['accent3']!, '#b4acdc');
+    _darkInkCtrl.text = _displayColorForForm(preset.darkInk, isDefaultPreset, _legacyDefaultDark['ink']!, '#f2f1f6');
+    _darkMutedCtrl.text = _displayColorForForm(preset.darkMuted, isDefaultPreset, _legacyDefaultDark['muted']!, '#b5b3c2');
+    _darkCardCtrl.text = _displayColorForForm(preset.darkCard, isDefaultPreset, _legacyDefaultDark['card']!, '#2b2c32');
+    _darkRadius = preset.darkRadius.isNotEmpty ? preset.darkRadius : (preset.btnRadius.isNotEmpty ? preset.btnRadius : '4px');
+    _parseAndPopulateBg(
+      isDark: true,
+      bgValue: _displayColorForForm(preset.darkBg, isDefaultPreset, _legacyDefaultDark['bg']!, '#222327'),
+    );
   }
 
   void _parseAndPopulateBg({required bool isDark, required String bgValue}) {
     final clean = bgValue.trim();
     if (isDark) {
-      _darkBgCtrl.text = clean.isNotEmpty ? clean : '#0e0e11';
+      _darkBgCtrl.text = clean.isNotEmpty ? clean : '#222327';
       if (clean.contains('gradient')) {
         _darkBgMode = 'gradient';
         final match = RegExp(r'linear-gradient\((\d+)deg,\s*(#[a-fA-F0-9]{3,8})\s*(?:\d+%)?,\s*(#[a-fA-F0-9]{3,8})').firstMatch(clean);
         if (match != null) {
           _darkBgAngle = double.tryParse(match.group(1) ?? '135') ?? 135.0;
-          _darkBgGrad1 = match.group(2) ?? '#0e0e11';
-          _darkBgGrad2 = match.group(3) ?? '#1c1c21';
+          _darkBgGrad1 = match.group(2) ?? '#222327';
+          _darkBgGrad2 = match.group(3) ?? '#2b2c32';
         }
       } else {
         _darkBgMode = 'solid';
-        _darkBgSolid = clean.isNotEmpty ? clean : '#0e0e11';
+        _darkBgSolid = clean.isNotEmpty ? clean : '#222327';
       }
     } else {
       _lightBgCtrl.text = clean.isNotEmpty ? clean : '#f5f4f0';
@@ -224,7 +264,7 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
         if (match != null) {
           _lightBgAngle = double.tryParse(match.group(1) ?? '135') ?? 135.0;
           _lightBgGrad1 = match.group(2) ?? '#f5f4f0';
-          _lightBgGrad2 = match.group(3) ?? '#f7f6f2';
+          _lightBgGrad2 = match.group(3) ?? '#efede7';
         }
       } else {
         _lightBgMode = 'solid';
@@ -490,21 +530,21 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
       _lightInkCtrl.text = '#1b1a17';
       _lightMutedCtrl.text = '#6e6b64';
       _lightCardCtrl.text = '#ffffff';
-      _lightRadius = '999px';
+      _lightRadius = '4px';
       _lightBgMode = 'solid';
       _lightBgSolid = '#f5f4f0';
       _lightBgCtrl.text = '#f5f4f0';
 
-      _darkAccentCtrl.text = '#8b7cf6';
-      _darkAccent2Ctrl.text = '#a39bd6';
-      _darkAccent3Ctrl.text = '#b3a8fa';
-      _darkInkCtrl.text = '#ececf1';
-      _darkMutedCtrl.text = '#9b9ba6';
-      _darkCardCtrl.text = '#16161a';
-      _darkRadius = '999px';
+      _darkAccentCtrl.text = '#7065a2';
+      _darkAccent2Ctrl.text = '#968cc9';
+      _darkAccent3Ctrl.text = '#b4acdc';
+      _darkInkCtrl.text = '#f2f1f6';
+      _darkMutedCtrl.text = '#b5b3c2';
+      _darkCardCtrl.text = '#2b2c32';
+      _darkRadius = '4px';
       _darkBgMode = 'solid';
-      _darkBgSolid = '#0e0e11';
-      _darkBgCtrl.text = '#0e0e11';
+      _darkBgSolid = '#222327';
+      _darkBgCtrl.text = '#222327';
     });
 
     ObsidianFeedback.showSuccess(
@@ -957,13 +997,14 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
             builder: (ctx) {
               final availableRadii = <String, String>{
                 '0px': 'Square (0px)',
+                '4px': 'Tight (4px, default)',
                 '6px': 'Subtle Rounded (6px)',
                 '8px': 'Standard Rounded (8px)',
                 '12px': 'Standard Rounded (12px)',
                 '999px': 'Fully Rounded / Pill (999px)',
               };
 
-              final effectiveRadiusVal = radiusVal.trim().isEmpty ? '999px' : radiusVal.trim();
+              final effectiveRadiusVal = radiusVal.trim().isEmpty ? '4px' : radiusVal.trim();
               if (!availableRadii.containsKey(effectiveRadiusVal)) {
                 availableRadii[effectiveRadiusVal] = 'Custom ($effectiveRadiusVal)';
               }
@@ -1044,12 +1085,14 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
 
     final solidPresets = isDarkModeConfig
         ? [
-            {'val': '#0e0e11', 'title': 'True Obsidian'},
+            {'val': '#222327', 'title': 'Default Dark Grey'},
+            {'val': '#09090b', 'title': 'True Obsidian'},
             {'val': 'linear-gradient(135deg, #09090b 0%, #18181b 100%)', 'title': 'Onyx Depth'},
             {'val': 'linear-gradient(135deg, #1f1c2c 0%, #928dab 100%)', 'title': 'Deep Space'},
             {'val': 'linear-gradient(135deg, #141e30 0%, #243b55 100%)', 'title': 'Midnight Slate'},
           ]
         : [
+            {'val': '#f5f4f0', 'title': 'Default Light'},
             {'val': '#ffffff', 'title': 'Pure White'},
             {'val': 'linear-gradient(135deg, #ffffff 0%, #f4f4f5 100%)', 'title': 'Clean Slate'},
             {'val': 'linear-gradient(135deg, #fce38a 0%, #f38181 100%)', 'title': 'Sunset Glow'},
@@ -1309,10 +1352,11 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
     final ink = ObsidianUITheme.parseHex(_previewIsDark ? _darkInkCtrl.text : _lightInkCtrl.text) ?? (_previewIsDark ? Colors.white : Colors.black);
     final muted = ObsidianUITheme.parseHex(_previewIsDark ? _darkMutedCtrl.text : _lightMutedCtrl.text) ?? (_previewIsDark ? Colors.white60 : Colors.black54);
     final bgStr = _previewIsDark ? _darkBgCtrl.text : _lightBgCtrl.text;
-    final radius = ObsidianUITheme.parseRadius(_previewIsDark ? _darkRadius : _lightRadius, fallback: 999.0);
+    final radius = ObsidianUITheme.parseRadius(_previewIsDark ? _darkRadius : _lightRadius, fallback: ObsidianTokens.radiusSm);
 
     final bgGrad = ObsidianUITheme.parseGradient(bgStr);
-    final bgSolid = ObsidianUITheme.parseHex(bgStr) ?? (_previewIsDark ? const Color(0xFF0E0E11) : const Color(0xFFFFFFFF));
+    final bgSolid = ObsidianUITheme.parseHex(bgStr) ?? (_previewIsDark ? const Color(0xFF222327) : const Color(0xFFF5F4F0));
+    final onAccent = ObsidianUITheme.contrastOn(accent);
 
     final borderRadius = BorderRadius.circular(radius > 40 ? 40 : radius);
 
@@ -1421,7 +1465,7 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
                         color: accent,
                         borderRadius: borderRadius,
                       ),
-                      child: const Text('Primary Button', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                      child: Text('Primary Button', style: TextStyle(color: onAccent, fontWeight: FontWeight.bold, fontSize: 13)),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
