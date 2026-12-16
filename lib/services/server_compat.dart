@@ -8,11 +8,13 @@ library;
 
 /// API level this build of the app speaks.
 /// 2: knows the `timer` field type and keeps a match config's canvas `layout` when saving (server API level 4).
-const int kAppApiLevel = 2;
+/// 3: shows EPA and Statbotics settings only while the server lists the `statbotics` feature flag (server API level 5).
+const int kAppApiLevel = 3;
 
 /// Oldest server API level this app is built to work with. Servers from before the check report no level and
 /// count as 0.
-const int kMinServerApiLevel = 1;
+/// 5: older servers don't send the `statbotics` flag, so this app would hide EPA on them.
+const int kMinServerApiLevel = 5;
 
 /// Server API level that added the superadmin shared API keys (`/api/admin/shared-api-keys`). The app only shows
 /// the editor on servers at this level or newer, since the feature is still being tested.

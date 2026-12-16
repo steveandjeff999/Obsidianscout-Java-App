@@ -6130,6 +6130,7 @@ class ApiService {
       qualEntries: derive(await getCachedQualScoutingEntries(), 'qual'),
       teams: _maps(teams),
       eventKeyFilter: eventKey,
+      statbotics: hasFeature('statbotics'),
       program: currentProgram,
     );
   }

@@ -284,8 +284,8 @@ void main() {
       await tester.tap(find.byIcon(Icons.close_rounded));
       await tester.pumpAndSettle();
 
-      // Switch to Team EPA / OPR tab
-      final teamTab = find.textContaining('Team EPA / OPR');
+      // Switch to Team Stats tab
+      final teamTab = find.textContaining('Team Stats (');
       expect(teamTab, findsOneWidget);
       await tester.tap(teamTab);
       await tester.pumpAndSettle();

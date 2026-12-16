@@ -206,7 +206,7 @@ class _BackupScreenState extends State<BackupScreen> {
         ('API Events (TBA)', 'apiEventsImported', 'apiEventsSkipped', 'Created/Updated'),
         ('API Teams (TBA)', 'apiTeamsImported', 'apiTeamsSkipped', 'Created/Updated'),
         ('API Matches (TBA)', 'apiMatchesImported', 'apiMatchesSkipped', 'Created/Updated'),
-        ('EPA/OPR History Cache', 'epaOprHistoryCacheImported', 'epaOprHistoryCacheSkipped', 'Created/Updated'),
+        ('Stats History Cache', 'epaOprHistoryCacheImported', 'epaOprHistoryCacheSkipped', 'Created/Updated'),
         ('Alliance Selections', 'allianceSelectionsImported', 'allianceSelectionsSkipped', 'Created/Updated'),
         ('Push Subscriptions', 'pushSubscriptionsImported', 'pushSubscriptionsSkipped', 'Created'),
         ('User Chat Last Reads', 'chatLastReadsImported', 'chatLastReadsSkipped', 'Created/Updated'),

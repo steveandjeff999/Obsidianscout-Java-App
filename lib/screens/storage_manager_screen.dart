@@ -239,7 +239,7 @@ class _StorageManagerScreenState extends State<StorageManagerScreen> with Single
             onPressed: _busy.contains('all')
                 ? null
                 : () => _safe('all', 'Clear ALL API Event Caches',
-                    'Are you sure you want to clear all cached events, match schedules, teams, and Statbotics EPA history across all seasons?',
+                    'Are you sure you want to clear all cached events, match schedules, teams, and synced stats history across all seasons?',
                     '/api/admin/storage/cache/clear-all', {}),
             child: Text(context.tr('storage.btn_clear_all_api', 'Clear All API Caches')),
           ),
@@ -292,7 +292,7 @@ class _StorageManagerScreenState extends State<StorageManagerScreen> with Single
                 const SizedBox(height: 6),
                 Wrap(spacing: 6, runSpacing: 4, children: [
                   PortedBadge(
-                    'EPA ${jsonBool(e['hasEpaHistory']) ? context.tr('storage.cached', 'Cached') : context.tr('storage.none', 'None')}',
+                    'Stats ${jsonBool(e['hasEpaHistory']) ? context.tr('storage.cached', 'Cached') : context.tr('storage.none', 'None')}',
                     color: jsonBool(e['hasEpaHistory']) ? ObsidianUITheme.successGreen : muted,
                   ),
                   PortedBadge('$forms ${context.tr('storage.forms', 'Forms')}',
@@ -303,7 +303,7 @@ class _StorageManagerScreenState extends State<StorageManagerScreen> with Single
                     onPressed: _busy.contains('c$key')
                         ? null
                         : () => _safe('c$key', 'Clear API Event Cache',
-                            'Are you sure you want to clear the cached match schedules, team rosters, and EPA stats for $name ($key)?',
+                            'Are you sure you want to clear the cached match schedules, team rosters, and synced stats for $name ($key)?',
                             '/api/admin/storage/cache/clear-event', {'eventKey': key}),
                     child: Text(context.tr('storage.btn_clear_cache', 'Clear Cache')),
                   ),

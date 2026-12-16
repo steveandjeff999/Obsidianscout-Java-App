@@ -427,6 +427,8 @@ Map<String, dynamic> buildDataset({
   required List<Map<String, dynamic>> teams,
   String? eventKeyFilter,
   String program = 'FRC',
+  /// False while the server's "statbotics" feature flag is off: no EPA field or values.
+  bool statbotics = true,
 }) {
   final filter = eventKeyFilter != null && eventKeyFilter.isNotEmpty;
   List<Map<String, dynamic>> byEvent(List<Map<String, dynamic>> l) => filter ? l.where((e) => e['eventKey'] == eventKeyFilter).toList() : l;
@@ -472,7 +474,7 @@ Map<String, dynamic> buildDataset({
   fields.add(_meta('calc_teleop_score', 'Teleop Score', 'number', 'calculated', 'Phase Scores'));
   fields.add(_meta('calc_endgame_score', 'Endgame Score', 'number', 'calculated', 'Phase Scores'));
   if (!isFtc) {
-    fields.add(_meta('statbotics_epa', 'EPA', 'number', 'calculated', 'Statistics'));
+    if (statbotics) fields.add(_meta('statbotics_epa', 'EPA', 'number', 'calculated', 'Statistics'));
     fields.add(_meta('match13_xP', 'xP', 'number', 'calculated', 'Statistics'));
   }
   fields.add(_meta('tba_opr', isFtc ? 'FTC Scout OPR' : 'OPR', 'number', 'calculated', 'Statistics'));
@@ -503,7 +505,7 @@ Map<String, dynamic> buildDataset({
       'calc_auto_score': _scoreSection(matchConfig, e, const ['auto']),
       'calc_teleop_score': _scoreSection(matchConfig, e, const ['teleop']),
       'calc_endgame_score': _scoreSection(matchConfig, e, const ['endgame', 'climb']),
-      'statbotics_epa': epa[t] ?? 0.0,
+      if (statbotics) 'statbotics_epa': epa[t] ?? 0.0,
       'match13_xP': xP[t] ?? 0.0,
       'tba_opr': opr[t] ?? 0.0,
       'hasDiscrepancy': e['hasDiscrepancy'] == true,

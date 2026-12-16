@@ -1626,7 +1626,7 @@ class _GraphsScreenState extends State<GraphsScreen> with LiveRefresh<GraphsScre
             children: [
               Text('3D ${graphType.toUpperCase()}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: ObsidianUITheme.getPrimaryTextColor(context))),
               const SizedBox(height: 12),
-              _buildNotice('3D X/Y/Z axes require multiple distinct metrics. OPR is a single number per team. Switch Data Source to Scouted Data, Statbotics EPA, Match 13 xP, or All Sources.'),
+              _buildNotice('3D X/Y/Z axes require multiple distinct metrics. OPR is a single number per team. Switch Data Source to another source.'),
             ],
           ),
         );

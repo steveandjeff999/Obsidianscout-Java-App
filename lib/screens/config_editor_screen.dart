@@ -4137,7 +4137,7 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
               // Optional Stats
               Text('Optional Stats', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: primaryTextColor)),
               const SizedBox(height: 6),
-              if (!isFtc) ...[
+              if (!isFtc && widget.apiService.hasFeature('statbotics'))
                 CheckboxListTile(
                   title: Text('Use Statbotics EPA', style: TextStyle(color: primaryTextColor, fontSize: 13)),
                   subtitle: Text('Pull expected points added (EPA) metrics for FRC teams', style: TextStyle(color: secondaryTextColor, fontSize: 11)),
@@ -4147,6 +4147,7 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
                   controlAffinity: ListTileControlAffinity.leading,
                   onChanged: (val) => setState(() => _useStatboticsEpa = val ?? false),
                 ),
+              if (!isFtc) ...[
                 CheckboxListTile(
                   title: Text('Use Match 13 xP', style: TextStyle(color: primaryTextColor, fontSize: 13)),
                   subtitle: Text('Pull expected points (xP) metrics for FRC teams from Match 13', style: TextStyle(color: secondaryTextColor, fontSize: 11)),
@@ -4313,8 +4314,8 @@ class _ConfigEditorScreenState extends State<ConfigEditorScreen> with SingleTick
           ),
         ),
 
-        // Statbotics Card (FRC Only)
-        if (!isFtc) ...[
+        // Statbotics Card (FRC only, and only while the server's "statbotics" flag is on)
+        if (!isFtc && widget.apiService.hasFeature('statbotics')) ...[
           const SizedBox(height: 14),
           ObsidianGlassCard(
             child: Column(

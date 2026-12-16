@@ -250,7 +250,7 @@ class _DataValidationScreenState extends State<DataValidationScreen> with LiveRe
           children: [
             ObsidianPageHeader(
               title: context.tr('nav.data-validation', 'Data Validation & Anomaly Detection'),
-              description: context.tr('subtitle.data-validation', 'Compare scouting entries vs official match scores & EPA/OPR'),
+              description: context.tr('subtitle.data-validation', 'Compare scouting entries vs official match scores & outside stats'),
             ),
             // Scout disagreements review (#28)
             Align(
@@ -631,7 +631,7 @@ class _DataValidationScreenState extends State<DataValidationScreen> with LiveRe
             _buildMetricItem(
               title: 'TEAM ALERTS',
               value: '${summary.teamsWithAnomalies}',
-              subtitle: 'Scouted vs EPA/OPR delta',
+              subtitle: 'Scouted vs outside stats delta',
               color: const Color(0xFF60A5FA),
               width: cardWidth,
               bg: cardBg,
@@ -760,7 +760,7 @@ class _DataValidationScreenState extends State<DataValidationScreen> with LiveRe
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  'Team EPA / OPR (${_getFilteredTeams().length})',
+                  'Team Stats (${_getFilteredTeams().length})',
                   style: TextStyle(
                     fontSize: 13.0,
                     fontWeight: FontWeight.bold,

@@ -68,7 +68,7 @@ class _EventCompareScreenState extends State<EventCompareScreen> {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           PortedNotice(context.tr('compare_events.notice',
-              'Pick up to 8 events to compare how strong each field is. FRC uses Statbotics EPA; FTC uses FTC Scout OPR.')),
+              'Pick up to 8 events to compare how strong each field is.')),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(

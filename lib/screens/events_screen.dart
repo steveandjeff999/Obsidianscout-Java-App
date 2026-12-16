@@ -559,7 +559,9 @@ class _EventsScreenState extends State<EventsScreen> {
                                   ),
                                 ),
                               ],
-                              if (widget.apiService.hasFeature('event_compare'))
+                              // FRC field strength comes from Statbotics EPA, so it goes when Statbotics is flagged off.
+                              if (widget.apiService.hasFeature('event_compare') &&
+                                  (widget.apiService.currentProgram.toUpperCase() == 'FTC' || widget.apiService.hasFeature('statbotics')))
                                 OutlinedButton.icon(
                                   style: OutlinedButton.styleFrom(
                                     side: BorderSide(color: borderColor),

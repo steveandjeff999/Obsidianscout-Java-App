@@ -613,7 +613,7 @@ class _AllianceSelectionScreenState extends State<AllianceSelectionScreen>
                     Text('Weighted Performance Score:', style: TextStyle(color: ObsidianUITheme.getSecondaryTextColor(context), fontSize: 11, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 4),
                     Text(
-                      'Score = (Avg × 1.0 + xP × 0.9 + EPA × 0.8 + OPR × 0.6) / Weights = ${team.calculatedWeighted.toStringAsFixed(1)}',
+                      'Score = (Avg × 1.0 + xP × 0.9${_effectiveUseEpa ? ' + EPA × 0.8' : ''} + OPR × 0.6) / Weights = ${team.calculatedWeighted.toStringAsFixed(1)}',
                       style: const TextStyle(color: ObsidianUITheme.defaultPrimaryAccent, fontSize: 12, fontWeight: FontWeight.bold),
                     ),
                   ],

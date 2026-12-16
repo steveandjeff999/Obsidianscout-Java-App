@@ -347,7 +347,9 @@ class _CustomAnalyticsScreenState extends State<CustomAnalyticsScreen> with Live
                   const SizedBox(height: 12),
                   _buildTemplateOption(
                     title: 'Pick List & Capability',
-                    desc: 'Multi-dimensional team radar profiles, EPA correlation scatter, driver ratings, and scoring breakdown.',
+                    desc: widget.apiService.hasFeature('statbotics')
+                        ? 'Multi-dimensional team radar profiles, EPA correlation scatter, driver ratings, and scoring breakdown.'
+                        : 'Multi-dimensional team radar profiles, driver ratings, and scoring breakdown.',
                     icon: Icons.star_rounded,
                     onTap: () {
                       setState(() {
@@ -365,6 +367,7 @@ class _CustomAnalyticsScreenState extends State<CustomAnalyticsScreen> with Live
                             aggregation: 'avg',
                             palette: 'obsidian',
                           ),
+                          if (widget.apiService.hasFeature('statbotics'))
                           CustomAnalyticsWidget(
                             id: 'w_kpi_epa',
                             type: 'kpi',
@@ -398,6 +401,7 @@ class _CustomAnalyticsScreenState extends State<CustomAnalyticsScreen> with Live
                             secondaryMeasures: ['calc_teleop_score', 'calc_endgame_score', 'calc_total_score'],
                             palette: 'cyberpunk',
                           ),
+                          if (widget.apiService.hasFeature('statbotics'))
                           CustomAnalyticsWidget(
                             id: 'w_scatter_epa_scouted',
                             type: 'scatter',
@@ -417,7 +421,7 @@ class _CustomAnalyticsScreenState extends State<CustomAnalyticsScreen> with Live
                             width: 'col-12',
                             dimension: 'teamNumber',
                             measure: 'calc_total_score',
-                            secondaryMeasures: ['calc_auto_score', 'calc_teleop_score', 'calc_endgame_score', 'statbotics_epa', 'tba_opr'],
+                            secondaryMeasures: ['calc_auto_score', 'calc_teleop_score', 'calc_endgame_score', if (widget.apiService.hasFeature('statbotics')) 'statbotics_epa', 'tba_opr'],
                             palette: 'obsidian',
                           ),
                         ];
