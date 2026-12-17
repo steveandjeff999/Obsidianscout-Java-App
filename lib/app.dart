@@ -6,6 +6,7 @@ import 'shell/main_shell.dart';
 import 'theme/obsidian_tokens.dart';
 import 'theme/obsidian_ui_theme.dart';
 import 'widgets/obsidian_feedback.dart';
+import 'widgets/poster_print_overlay.dart';
 import 'widgets/system_inset_guard.dart';
 
 class ObsidianscoutApp extends StatelessWidget {
@@ -17,6 +18,7 @@ class ObsidianscoutApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([
+        apiService.uiStyleNotifier,
         apiService.obsidianThemeModeNotifier,
         apiService.themeNotifier,
         apiService.useServerCustomThemeNotifier,
@@ -31,16 +33,23 @@ class ObsidianscoutApp extends StatelessWidget {
         apiService.desktopTabsNotifier,
       ]),
       builder: (context, child) {
+        // The vintage poster styles are printed on paper, so they replace the
+        // light/dark choice with their own single light theme.
+        final poster = apiService.uiStyle.isPoster;
         return MaterialApp(
           navigatorKey: ObsidianFeedback.navigatorKey,
           scaffoldMessengerKey: ObsidianFeedback.messengerKey,
           title: 'ObsidianScout',
           debugShowCheckedModeBanner: false,
-          theme: ObsidianUITheme.lightTheme,
-          darkTheme: apiService.obsidianThemeMode == ObsidianThemeMode.defaultTheme
-              ? ObsidianUITheme.defaultTheme
-              : ObsidianUITheme.darkTheme,
-          themeMode: apiService.themeMode,
+          theme: poster ? ObsidianUITheme.posterTheme : ObsidianUITheme.lightTheme,
+          darkTheme: poster
+              ? ObsidianUITheme.posterTheme
+              : apiService.obsidianThemeMode == ObsidianThemeMode.defaultTheme
+                  ? ObsidianUITheme.defaultTheme
+                  : ObsidianUITheme.darkTheme,
+          themeMode: poster
+              ? (apiService.uiStyle.isDarkPoster ? ThemeMode.dark : ThemeMode.light)
+              : apiService.themeMode,
           locale: apiService.currentLocale,
           supportedLocales: const [
             Locale('en'),
@@ -56,7 +65,9 @@ class ObsidianscoutApp extends StatelessWidget {
           ],
           scrollBehavior: const ObsidianBouncingScrollBehavior(),
           // Wraps the navigator, so every page, dialog and bottom sheet stays above the system nav bar.
-          builder: (context, child) => SystemInsetGuard(child: child ?? const SizedBox.shrink()),
+          builder: (context, child) => PosterPrintOverlay(
+            child: SystemInsetGuard(child: child ?? const SizedBox.shrink()),
+          ),
           home: MainShell(apiService: apiService),
         );
       },

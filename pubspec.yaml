@@ -158,6 +158,13 @@ flutter:
     - family: Newsreader
       fonts:
         - asset: assets/fonts/newsreader-latin-opsz-normal.ttf
+    # Vintage poster interface style (opt-in in Settings).
+    - family: Shrikhand
+      fonts:
+        - asset: assets/fonts/shrikhand-latin-400-normal.ttf
+    - family: Yellowtail
+      fonts:
+        - asset: assets/fonts/yellowtail-latin-400-normal.ttf
     - family: IBM Plex Mono
       fonts:
         - asset: assets/fonts/ibm-plex-mono-latin-400-normal.ttf

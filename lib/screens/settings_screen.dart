@@ -896,9 +896,75 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 value: ObsidianThemeMode.system,
                                 child: Text('System Default')),
                           ],
-                          onChanged: (newMode) async {
-                            if (newMode != null) {
-                              await widget.apiService.setObsidianThemeMode(newMode);
+                          // The poster styles are always printed on paper.
+                          onChanged: ObsidianTokens.isPoster
+                              ? null
+                              : (newMode) async {
+                                  if (newMode != null) {
+                                    await widget.apiService.setObsidianThemeMode(newMode);
+                                  }
+                                },
+                        );
+                      },
+                    ),
+                  ],
+                ),
+                Divider(color: borderColor, height: 24),
+
+                // Interface Style (standard or a vintage poster print), as on the website
+                AdaptiveSettingRow(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(context.tr('config.ui_style', 'Interface Style'),
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: primaryTextColor)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    ValueListenableBuilder<ObsidianUiStyle>(
+                      valueListenable: widget.apiService.uiStyleNotifier,
+                      builder: (context, current, _) {
+                        return DropdownButton<ObsidianUiStyle>(
+                          isExpanded: true,
+                          value: current,
+                          dropdownColor:
+                              ObsidianUITheme.getSurfaceColor(context),
+                          style: TextStyle(
+                              color: primaryTextColor,
+                              fontWeight: FontWeight.bold),
+                          underline: Container(
+                              height: 2,
+                              color: ObsidianUITheme.getPrimaryAccent(context)),
+                          items: [
+                            DropdownMenuItem(
+                                value: ObsidianUiStyle.standard,
+                                child: Text(context.tr('config.ui_style_standard', 'Standard'))),
+                            DropdownMenuItem(
+                                value: ObsidianUiStyle.posterSheet,
+                                child: Text(context.tr('config.ui_style_poster_sheet', 'Poster (Cream)'))),
+                            DropdownMenuItem(
+                                value: ObsidianUiStyle.posterSoda,
+                                child: Text(context.tr('config.ui_style_poster_soda', 'Poster (Green)'))),
+                            DropdownMenuItem(
+                                value: ObsidianUiStyle.posterDiner,
+                                child: Text(context.tr('config.ui_style_poster_diner', 'Poster (Teal)'))),
+                            DropdownMenuItem(
+                                value: ObsidianUiStyle.posterBlueprint,
+                                child: Text(context.tr('config.ui_style_poster_blueprint', 'Poster (Blue)'))),
+                            DropdownMenuItem(
+                                value: ObsidianUiStyle.posterJazz,
+                                child: Text(context.tr('config.ui_style_poster_jazz', 'Poster (Dark)'))),
+                          ],
+                          onChanged: (style) async {
+                            if (style != null) {
+                              await widget.apiService.setUiStyle(style);
                             }
                           },
                         );

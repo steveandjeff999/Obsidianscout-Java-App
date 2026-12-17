@@ -45,22 +45,27 @@ class _ObsidianDesktopAppBarState extends State<ObsidianDesktopAppBar> {
   @override
   Widget build(BuildContext context) {
     final isDark = ObsidianUITheme.isDark(context);
-    final bgColor = isDark
-        ? ObsidianUITheme.getSurfaceColor(context).withValues(alpha: 0.85)
-        : ObsidianUITheme.getSurfaceColor(context).withValues(alpha: 0.95);
-    final borderColor = ObsidianUITheme.getBorderColor(context);
-    final primaryTextColor = ObsidianUITheme.getPrimaryTextColor(context);
-    final secondaryTextColor = ObsidianUITheme.getSecondaryTextColor(context);
-    final primaryAccent = ObsidianUITheme.getPrimaryAccent(context);
+    // Vintage poster style: the bar is the masthead, printed on the paper (or
+    // in yellow on the green field) with the brand hand-lettered.
+    final poster = ObsidianTokens.isPoster;
+    final bgColor = poster
+        ? ObsidianTokens.posterMasthead
+        : isDark
+            ? ObsidianUITheme.getSurfaceColor(context).withValues(alpha: 0.85)
+            : ObsidianUITheme.getSurfaceColor(context).withValues(alpha: 0.95);
+    final borderColor = poster ? ObsidianTokens.posterMastheadInk : ObsidianUITheme.getBorderColor(context);
+    final primaryTextColor = poster ? ObsidianTokens.posterMastheadInk : ObsidianUITheme.getPrimaryTextColor(context);
+    final secondaryTextColor = poster ? ObsidianTokens.posterMastheadInk : ObsidianUITheme.getSecondaryTextColor(context);
+    final primaryAccent = poster ? ObsidianTokens.posterMastheadInk : ObsidianUITheme.getPrimaryAccent(context);
     final eventKey = widget.apiService.currentSettings?.eventKey ?? '';
 
     return Container(
       width: double.infinity,
-      height: 52.0,
+      height: poster ? 58.0 : 52.0,
       padding: const EdgeInsets.symmetric(horizontal: 20.0),
       decoration: BoxDecoration(
         color: bgColor,
-        border: Border(bottom: BorderSide(color: borderColor, width: 1.0)),
+        border: Border(bottom: BorderSide(color: borderColor, width: poster ? 3.0 : 1.0)),
       ),
       child: Row(
         children: [
@@ -72,11 +77,15 @@ class _ObsidianDesktopAppBarState extends State<ObsidianDesktopAppBar> {
                 Flexible(
                   child: Text(
                     'ObsidianScout',
-                    style: TextStyle(
-                      fontSize: 13.0,
-                      fontWeight: FontWeight.w500,
-                      color: secondaryTextColor,
-                    ),
+                    style: poster
+                        ? ObsidianTokens.posterDisplay(size: 20.0, color: ObsidianTokens.posterMastheadTitle).copyWith(
+                            shadows: [Shadow(color: ObsidianTokens.posterMastheadShadow, offset: const Offset(2, 2))],
+                          )
+                        : TextStyle(
+                            fontSize: 13.0,
+                            fontWeight: FontWeight.w500,
+                            color: secondaryTextColor,
+                          ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -88,7 +97,8 @@ class _ObsidianDesktopAppBarState extends State<ObsidianDesktopAppBar> {
                   child: Text(
                     widget.title,
                     style: TextStyle(
-                      fontSize: 14.5,
+                      fontFamily: poster ? ObsidianTokens.fontSerif : null,
+                      fontSize: poster ? 17.0 : 14.5,
                       fontWeight: FontWeight.bold,
                       color: primaryTextColor,
                     ),
@@ -179,7 +189,7 @@ class _ObsidianDesktopAppBarState extends State<ObsidianDesktopAppBar> {
               icon: Icon(
                 Icons.qr_code_scanner_rounded,
                 size: 19.0,
-                color: isDark ? ObsidianUITheme.defaultPrimaryAccent : ObsidianUITheme.defaultPrimaryAccent,
+                color: poster ? ObsidianTokens.posterMastheadInk : ObsidianUITheme.defaultPrimaryAccent,
               ),
               tooltip: 'QR & Barcode Scanner',
               onPressed: widget.onOpenQrScanner,
@@ -187,7 +197,8 @@ class _ObsidianDesktopAppBarState extends State<ObsidianDesktopAppBar> {
               padding: EdgeInsets.zero,
             ),
 
-          // Theme Switcher Button
+          // Theme Switcher Button (the poster styles are always printed on paper)
+          if (!poster)
           ValueListenableBuilder<ObsidianThemeMode>(
             valueListenable: widget.apiService.obsidianThemeModeNotifier,
             builder: (ctx, mode, _) {

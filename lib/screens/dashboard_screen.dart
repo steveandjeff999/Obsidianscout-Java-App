@@ -223,7 +223,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(width: 8),
               Text(
                 'Scouting Overview',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: t.ink),
+                style: ObsidianTokens.isPoster
+                    ? ObsidianTokens.serif(base: TextStyle(color: t.ink), size: 18)
+                    : TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: t.ink),
               ),
             ],
           ),
@@ -236,15 +238,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 spacing: gap,
                 runSpacing: gap,
                 children: kpis
-                    .map((item) => SizedBox(width: itemW, child: _KpiCard(item: item)))
+                    .asMap()
+                    .entries
+                    .map((e) => SizedBox(width: itemW, child: _KpiCard(item: e.value, index: e.key)))
                     .toList(),
               );
             },
           ),
           const SizedBox(height: 18),
           _buildTeamLookupCard(context),
-          const SizedBox(height: 16),
-          _buildLaunchpadCard(context),
         ],
       ),
     );
@@ -320,7 +322,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(width: 8),
               Text(
                 'Scouting Overview',
-                style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, color: t.ink),
+                style: ObsidianTokens.isPoster
+                    ? ObsidianTokens.serif(base: TextStyle(color: t.ink), size: 19)
+                    : TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, color: t.ink),
               ),
             ],
           ),
@@ -338,7 +342,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 spacing: gap,
                 runSpacing: gap,
                 children: kpis
-                    .map((item) => SizedBox(width: itemW, child: _KpiCard(item: item)))
+                    .asMap()
+                    .entries
+                    .map((e) => SizedBox(width: itemW, child: _KpiCard(item: e.value, index: e.key)))
                     .toList(),
               );
             },
@@ -362,8 +368,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   _buildTeamLookupCard(context),
                   const SizedBox(height: 20),
                   _buildQuickSyncCard(context, isConnected),
-                  const SizedBox(height: 20),
-                  _buildLaunchpadCard(context),
                 ],
               );
 
@@ -649,48 +653,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
-
-  Widget _buildLaunchpadCard(BuildContext context) {
-    final t = ObsidianTokens.of(context);
-    final tiles = [
-      _LaunchTile('Rankings', 'Team Stats', Icons.show_chart_rounded, () => _navigateToIndex(26)),
-      _LaunchTile('Graphs', 'Visual Trends', Icons.bar_chart_rounded, widget.onNavigateAnalytics),
-      _LaunchTile('Draft Board', 'Pick List', Icons.groups_outlined, () => _navigateToIndex(7, fallback: widget.onNavigateAlliance)),
-      _LaunchTile('Validation', 'Data Health', Icons.check_circle_outline_rounded, () => _navigateToIndex(16)),
-      _LaunchTile('Data Sharing', 'Export / Import', Icons.download_rounded, () => _navigateToIndex(49)),
-      _LaunchTile('Settings', 'Preferences', Icons.tune_rounded, () => _navigateToIndex(5)),
-    ];
-
-    return _SiteCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const _SectionHeader(
-            icon: Icons.grid_view_rounded,
-            title: 'Operations Launchpad',
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Quick access to core scouting, strategy, and management tools.',
-            style: TextStyle(fontSize: 14, color: t.muted, height: 1.5),
-          ),
-          const SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (context, c) {
-              final cols = c.maxWidth >= 420 ? 3 : 2;
-              const gap = 10.0;
-              final w = (c.maxWidth - (cols - 1) * gap) / cols;
-              return Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: tiles.map((tile) => SizedBox(width: w, child: _LaunchTileWidget(tile: tile))).toList(),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // ── Building Blocks (1:1 with dashboard.css & design.css) ────────────────────
@@ -706,11 +668,13 @@ class _SiteCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: padding,
-      decoration: BoxDecoration(
-        color: ObsidianUITheme.getSurfaceColor(context),
-        borderRadius: BorderRadius.circular(ObsidianUITheme.getCardBorderRadius(context)),
-        border: Border.all(color: ObsidianUITheme.getBorderColor(context)),
-      ),
+      decoration: ObsidianTokens.isPoster
+          ? ObsidianUITheme.posterCardDecoration(context)
+          : BoxDecoration(
+              color: ObsidianUITheme.getSurfaceColor(context),
+              borderRadius: BorderRadius.circular(ObsidianUITheme.getCardBorderRadius(context)),
+              border: Border.all(color: ObsidianUITheme.getBorderColor(context)),
+            ),
       child: DefaultTextStyle.merge(
         style: TextStyle(color: t.ink),
         child: child,
@@ -742,6 +706,7 @@ class _HeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (ObsidianTokens.isPoster) return _buildPoster(context);
     final t = ObsidianTokens.of(context);
     final accent = ObsidianUITheme.getPrimaryAccent(context);
 
@@ -819,6 +784,126 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
+/// Vintage poster dashboard pieces, matching the website's `ui-poster` dashboard:
+/// a rounded 1950s/60s marquee hero banner and molded ticket-stub KPI tiles.
+extension on _HeroCard {
+  Widget _buildPoster(BuildContext context) {
+    final details = <String>[
+      if (teamNumber > 0) 'Team $teamNumber',
+      program,
+      roleLabel,
+      eventKey.isNotEmpty ? eventKey.toUpperCase() : 'No event',
+      isConnected ? 'Online' : 'Offline',
+    ];
+    final ink = ObsidianTokens.posterHeaderInk;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 18 : 28, vertical: compact ? 18 : 22),
+      decoration: BoxDecoration(
+        color: ObsidianTokens.posterHeaderBg,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: ObsidianTokens.posterBorderInk, width: 2),
+        boxShadow: const [BoxShadow(color: Color(0x2E000000), offset: Offset(3, 4))],
+      ),
+      child: Column(
+        children: [
+          Text(
+            'Welcome back, $username!',
+            textAlign: TextAlign.center,
+            style: ObsidianTokens.posterDisplay(size: compact ? 28 : 36, color: ink).copyWith(
+              height: 1.15,
+              shadows: [Shadow(color: ObsidianTokens.posterHeaderShadow, offset: const Offset(2.5, 2.5))],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            details.join('  /  '),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: ObsidianTokens.posterHeaderMuted,
+              letterSpacing: 0.3,
+            ),
+          ),
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: actions),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PosterKpiBlob extends StatelessWidget {
+  final _KpiItem item;
+  final int index;
+  const _PosterKpiBlob({required this.item, required this.index});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ObsidianTokens.posterKpiPalette;
+    final (fill, figure, label, sub) = palette[index % palette.length];
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: BorderSide(color: ObsidianTokens.posterBorderInk, width: 1.8),
+    );
+    return Material(
+      color: fill,
+      shape: shape,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      child: InkWell(
+        onTap: item.onTap,
+        customBorder: shape,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                item.title.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.9,
+                  color: label,
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Container(height: 1, color: label.withValues(alpha: 0.35)),
+              const SizedBox(height: 8),
+              Text(
+                item.value,
+                maxLines: 1,
+                style: ObsidianUITheme.tabularFigures(
+                  style: ObsidianTokens.serif(
+                    base: TextStyle(color: figure, height: 1.1),
+                    size: 28,
+                    weight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                item.subtext,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: sub),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _HeroBadge extends StatelessWidget {
   final String label;
   final Color fg;
@@ -861,10 +946,12 @@ class _KpiItem {
 
 class _KpiCard extends StatelessWidget {
   final _KpiItem item;
-  const _KpiCard({required this.item});
+  final int index;
+  const _KpiCard({required this.item, this.index = 0});
 
   @override
   Widget build(BuildContext context) {
+    if (ObsidianTokens.isPoster) return _PosterKpiBlob(item: item, index: index);
     final t = ObsidianTokens.of(context);
     final accent = ObsidianUITheme.getPrimaryAccent(context);
     final radius = ObsidianUITheme.getCardBorderRadius(context);
@@ -1129,68 +1216,6 @@ class _AllianceChips extends StatelessWidget {
                   ),
                 ))
             .toList(),
-      ),
-    );
-  }
-}
-
-class _LaunchTile {
-  final String title;
-  final String desc;
-  final IconData icon;
-  final VoidCallback onTap;
-  const _LaunchTile(this.title, this.desc, this.icon, this.onTap);
-}
-
-class _LaunchTileWidget extends StatelessWidget {
-  final _LaunchTile tile;
-  const _LaunchTileWidget({required this.tile});
-
-  @override
-  Widget build(BuildContext context) {
-    final t = ObsidianTokens.of(context);
-    final accent = ObsidianUITheme.getPrimaryAccent(context);
-    final isDark = ObsidianUITheme.isDark(context);
-
-    return Material(
-      color: t.surface2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(ObsidianTokens.radius),
-        side: BorderSide(color: t.borderSubtle),
-      ),
-      child: InkWell(
-        onTap: tile.onTap,
-        borderRadius: BorderRadius.circular(ObsidianTokens.radius),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-          child: Column(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: isDark ? t.surface3 : t.surface,
-                  borderRadius: BorderRadius.circular(ObsidianTokens.radius),
-                ),
-                child: Icon(tile.icon, size: 18, color: accent),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                tile.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.ink),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                tile.desc,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: t.muted),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

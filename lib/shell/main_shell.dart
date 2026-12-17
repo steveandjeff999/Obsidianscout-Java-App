@@ -39,6 +39,7 @@ import '../widgets/obsidian_bottom_nav.dart';
 import '../widgets/last_updated_line.dart';
 import '../widgets/obsidian_desktop_app_bar.dart';
 import '../widgets/obsidian_desktop_sidebar.dart';
+import '../widgets/poster_masthead.dart';
 import '../widgets/obsidian_desktop_tab_bar.dart';
 import '../widgets/obsidian_drawer.dart';
 import '../widgets/obsidian_glass_app_bar.dart';
@@ -379,6 +380,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     widget.apiService.permissionsNotifier.addListener(_onPermissionsChanged);
     widget.apiService.keepScreenOnWhileScoutingNotifier.addListener(_onKeepScreenOnChanged);
+    widget.apiService.uiStyleNotifier.addListener(_onUiStyleChanged);
 
     WidgetsBinding.instance.addObserver(this);
     _pendingWidgetLaunch = HomeWidgetService.instance.takeInitialLaunch();
@@ -704,6 +706,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _deviceStatus.dispose();
     widget.apiService.permissionsNotifier.removeListener(_onPermissionsChanged);
     widget.apiService.keepScreenOnWhileScoutingNotifier.removeListener(_onKeepScreenOnChanged);
+    widget.apiService.uiStyleNotifier.removeListener(_onUiStyleChanged);
     if (_wakelockEnabled) WakelockPlus.disable();
     _sidebarSearchRequests.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -1096,6 +1099,82 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
+  /// Switching the interface style swaps the sidebar for the poster masthead.
+  void _onUiStyleChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Vintage poster style on wide screens: the masthead across the top in place
+  /// of the sidebar, and the page set in a centred column like the website. The
+  /// green print lays the page on a yellow panel over the green field.
+  Widget _buildPosterDesktopBody({required bool isDesktopTabs, required Widget pageArea}) {
+    final content = isDesktopTabs
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ObsidianDesktopTabBar(
+                tabs: _desktopTabs,
+                activeTabId: _activeTabId,
+                onSelectTab: _switchTab,
+                onCloseTab: _closeTab,
+                onNewTab: () => _openNewTab(0),
+                onDuplicateTab: _duplicateTab,
+                onCloseOtherTabs: _closeOtherTabs,
+                apiService: widget.apiService,
+                isOnline: _isOnline,
+                onOpenQrScanner: _openQrScanner,
+                getScreenTitle: (idx) => ShellScreenRegistry.getScreenDisplayName(context, idx),
+                getScreenIcon: ShellScreenRegistry.getScreenIcon,
+              ),
+              Expanded(child: _buildDesktopTabbedContent()),
+            ],
+          )
+        : pageArea;
+    final soda = ObsidianTokens.isPosterSoda;
+    final page = soda
+        ? Container(
+            margin: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF5E7A8),
+              border: Border(
+                top: BorderSide(color: ObsidianTokens.posterBorderInk, width: 2),
+                left: BorderSide(color: ObsidianTokens.posterBorderInk, width: 2),
+                right: BorderSide(color: ObsidianTokens.posterBorderInk, width: 2),
+              ),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: const [BoxShadow(color: Color(0x47000000), offset: Offset(6, 6))],
+            ),
+            child: content,
+          )
+        : Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: content,
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PosterMasthead(
+          apiService: widget.apiService,
+          currentIndex: isDesktopTabs ? _activeScreenIndex : _currentIndex,
+          isOnline: _isOnline,
+          onSelectScreen: _navigateScreen,
+          onOpenQrScanner: _openQrScanner,
+          onLogout: _handleLogout,
+          onOpenAccounts: _openAccountSwitcher,
+          searchRequests: _sidebarSearchRequests,
+        ),
+        ObsidianBannerWidget(apiService: widget.apiService, isBarsVisible: true),
+        Expanded(
+          child: ColoredBox(
+            color: soda ? ObsidianTokens.posterMasthead : Colors.transparent,
+            child: page,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     _syncScoutingWakelock();
@@ -1266,6 +1345,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                               subtitle: context.tr(ShellScreenRegistry.getSubtitleKey(_currentIndex)),
                               isOnline: _isOnline,
                               actions: [
+                                // The poster styles are always printed on paper: no light/dark toggle.
+                                if (!ObsidianTokens.isPoster)
                                 ValueListenableBuilder<ObsidianThemeMode>(
                                   valueListenable: widget.apiService.obsidianThemeModeNotifier,
                                   builder: (ctx, mode, _) {
@@ -1286,9 +1367,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                   builder: (ctx) => IconButton(
                                     icon: Icon(
                                       Icons.menu_rounded,
-                                      color: Theme.of(context).brightness == Brightness.dark
-                                          ? Colors.white
-                                          : const Color(0xFF0E0E11),
+                                      color: ObsidianTokens.isPoster
+                                          ? ObsidianTokens.posterMastheadInk
+                                          : Theme.of(context).brightness == Brightness.dark
+                                              ? Colors.white
+                                              : const Color(0xFF0E0E11),
                                     ),
                                     tooltip: 'Navigation Menu',
                                     onPressed: () => Scaffold.of(ctx).openDrawer(),
@@ -1298,8 +1381,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                   IconButton(
                                     icon: Icon(
                                       Icons.qr_code_scanner_rounded,
-                                      color: Theme.of(context).brightness == Brightness.dark
-                                          ? ObsidianUITheme.defaultPrimaryAccent
+                                      color: ObsidianTokens.isPoster
+                                          ? ObsidianTokens.posterMastheadInk
                                           : ObsidianUITheme.defaultPrimaryAccent,
                                     ),
                                     tooltip: 'QR & Barcode Scanner',
@@ -1325,7 +1408,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               // windowing, edge-to-edge) the status bar or window caption would otherwise sit over
               // the tab bar and swallow taps. Insets are zero on Windows, so this is a no-op there.
               body: isDesktop
-                  ? SafeArea(child: (isDesktopTabs
+                  ? SafeArea(child: ObsidianTokens.isPoster
+                      ? _buildPosterDesktopBody(isDesktopTabs: isDesktopTabs, pageArea: pageArea)
+                      : (isDesktopTabs
                       ? Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [

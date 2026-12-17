@@ -86,6 +86,39 @@ enum ObsidianThemeMode {
   }
 }
 
+/// Interface style (Settings > Interface Style). `standard` is the normal UI;
+/// the poster styles are the opt-in 1950s/60s printed-poster look that
+/// mirrors the website's `ui-poster` skin. Stored with the website's keys.
+enum ObsidianUiStyle {
+  standard,
+  posterSheet,
+  posterSoda,
+  posterDiner,
+  posterBlueprint,
+  posterJazz;
+
+  String get storageKey => switch (this) {
+        ObsidianUiStyle.standard => 'standard',
+        ObsidianUiStyle.posterSheet => 'poster-sheet',
+        ObsidianUiStyle.posterSoda => 'poster-soda',
+        ObsidianUiStyle.posterDiner => 'poster-diner',
+        ObsidianUiStyle.posterBlueprint => 'poster-blueprint',
+        ObsidianUiStyle.posterJazz => 'poster-jazz',
+      };
+
+  static ObsidianUiStyle fromStorage(String? value) => switch (value) {
+        'poster-sheet' => ObsidianUiStyle.posterSheet,
+        'poster-soda' => ObsidianUiStyle.posterSoda,
+        'poster-diner' => ObsidianUiStyle.posterDiner,
+        'poster-blueprint' => ObsidianUiStyle.posterBlueprint,
+        'poster-jazz' => ObsidianUiStyle.posterJazz,
+        _ => ObsidianUiStyle.standard,
+      };
+
+  bool get isPoster => this != ObsidianUiStyle.standard;
+  bool get isDarkPoster => this == ObsidianUiStyle.posterJazz;
+}
+
 /// Design tokens mirrored from the website (css/base/variables.css and design.css).
 /// Warm greys in light mode, neutral greys in dark mode, one violet accent.
 @immutable
@@ -151,6 +184,194 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
   static const String fontMono = 'IBM Plex Mono';
   static const List<String> fontFallback = ['IBM Plex Sans', 'Roboto', 'Noto Sans', 'Noto Sans Hebrew', 'Segoe UI'];
   static const List<String> serifFallback = ['Georgia', 'Times New Roman', 'serif'];
+
+  // Vintage poster style: display and script faces, and the active style.
+  static const String fontPoster = 'Shrikhand';
+  static const String fontScript = 'Yellowtail';
+  static ObsidianUiStyle uiStyle = ObsidianUiStyle.standard;
+  static bool get isPoster => uiStyle.isPoster;
+  static bool get isPosterSoda => uiStyle == ObsidianUiStyle.posterSoda;
+  static bool get isPosterDark => uiStyle.isDarkPoster;
+
+  static ObsidianTokens get activePosterTokens => switch (uiStyle) {
+        ObsidianUiStyle.posterSoda => posterSoda,
+        ObsidianUiStyle.posterDiner => posterDiner,
+        ObsidianUiStyle.posterBlueprint => posterBlueprint,
+        ObsidianUiStyle.posterJazz => posterJazz,
+        ObsidianUiStyle.posterSheet || ObsidianUiStyle.standard => posterSheet,
+      };
+
+  static Color get posterMasthead => switch (uiStyle) {
+        ObsidianUiStyle.posterSoda => const Color(0xFF153C28),
+        ObsidianUiStyle.posterDiner => const Color(0xFFF6F1E6),
+        ObsidianUiStyle.posterBlueprint => const Color(0xFFEFE8D6),
+        ObsidianUiStyle.posterJazz => const Color(0xFF121316),
+        ObsidianUiStyle.posterSheet || ObsidianUiStyle.standard => const Color(0xFFF4EAD2),
+      };
+
+  static Color get posterMastheadTitle => switch (uiStyle) {
+        ObsidianUiStyle.posterSoda => const Color(0xFFF5CF2E),
+        ObsidianUiStyle.posterDiner => const Color(0xFFC8372D),
+        ObsidianUiStyle.posterBlueprint => const Color(0xFF143558),
+        ObsidianUiStyle.posterJazz => const Color(0xFFF0EEE9),
+        ObsidianUiStyle.posterSheet || ObsidianUiStyle.standard => const Color(0xFFC83B24),
+      };
+
+  static Color get posterMastheadInk => switch (uiStyle) {
+        ObsidianUiStyle.posterSoda => const Color(0xFFF5CF2E),
+        ObsidianUiStyle.posterDiner => const Color(0xFF1D2324),
+        ObsidianUiStyle.posterBlueprint => const Color(0xFF14263A),
+        ObsidianUiStyle.posterJazz => const Color(0xFFF0EEE9),
+        ObsidianUiStyle.posterSheet || ObsidianUiStyle.standard => const Color(0xFF221C17),
+      };
+
+  static Color get posterMastheadShadow => switch (uiStyle) {
+        ObsidianUiStyle.posterSoda => const Color(0xFFB8351F),
+        ObsidianUiStyle.posterDiner => const Color(0x6B1C7C7D),
+        ObsidianUiStyle.posterBlueprint => const Color(0x59C64B1D),
+        ObsidianUiStyle.posterJazz => const Color(0xFF9E2A20),
+        ObsidianUiStyle.posterSheet || ObsidianUiStyle.standard => const Color(0x592A6A33),
+      };
+
+  static Color get posterBorderInk => switch (uiStyle) {
+        ObsidianUiStyle.posterDiner => const Color(0xFF1D2324),
+        ObsidianUiStyle.posterBlueprint => const Color(0xFF14263A),
+        ObsidianUiStyle.posterJazz => const Color(0xFF474C57),
+        ObsidianUiStyle.posterSoda ||
+        ObsidianUiStyle.posterSheet ||
+        ObsidianUiStyle.standard =>
+          const Color(0xFF221C17),
+      };
+
+  static Color get posterAccentBtn => switch (uiStyle) {
+        ObsidianUiStyle.posterSoda => const Color(0xFFB8321C),
+        ObsidianUiStyle.posterDiner => const Color(0xFFC8372D),
+        ObsidianUiStyle.posterBlueprint => const Color(0xFFC64B1D),
+        ObsidianUiStyle.posterJazz => const Color(0xFFD14536),
+        ObsidianUiStyle.posterSheet || ObsidianUiStyle.standard => const Color(0xFFC83B24),
+      };
+
+  static Color get posterAccentBtnInk => const Color(0xFFFFFAF0);
+
+  static Color get posterHighlight => switch (uiStyle) {
+        ObsidianUiStyle.posterDiner => const Color(0xFFFFD147),
+        ObsidianUiStyle.posterBlueprint => const Color(0xFFF2C249),
+        ObsidianUiStyle.posterJazz => const Color(0xFF3C9B92),
+        ObsidianUiStyle.posterSoda ||
+        ObsidianUiStyle.posterSheet ||
+        ObsidianUiStyle.standard =>
+          const Color(0xFFF5CF2E),
+      };
+
+  static Color get posterHighlightInk =>
+      isPosterDark ? Colors.white : activePosterTokens.ink;
+
+  static Color get posterInputFill =>
+      isPosterDark ? const Color(0xFF131518) : const Color(0xFFFFFDF7);
+
+  static Color get posterHeaderBg => switch (uiStyle) {
+        ObsidianUiStyle.posterSoda => const Color(0xFF1B4D33),
+        ObsidianUiStyle.posterDiner => const Color(0xFF155F60),
+        ObsidianUiStyle.posterBlueprint => const Color(0xFF143558),
+        ObsidianUiStyle.posterJazz => const Color(0xFF1E232C),
+        ObsidianUiStyle.posterSheet || ObsidianUiStyle.standard => const Color(0xFF2A5A31),
+      };
+
+  static Color get posterHeaderInk => switch (uiStyle) {
+        ObsidianUiStyle.posterDiner => const Color(0xFFFFFDF8),
+        ObsidianUiStyle.posterBlueprint => const Color(0xFFFAF6EB),
+        ObsidianUiStyle.posterJazz => const Color(0xFFF4F2ED),
+        ObsidianUiStyle.posterSoda ||
+        ObsidianUiStyle.posterSheet ||
+        ObsidianUiStyle.standard =>
+          const Color(0xFFFDF8EC),
+      };
+
+  static Color get posterHeaderMuted => switch (uiStyle) {
+        ObsidianUiStyle.posterSoda => const Color(0xFFE0EAD9),
+        ObsidianUiStyle.posterDiner => const Color(0xFFD7ECEC),
+        ObsidianUiStyle.posterBlueprint => const Color(0xFFD3E1F0),
+        ObsidianUiStyle.posterJazz => const Color(0xFFB4BAC4),
+        ObsidianUiStyle.posterSheet || ObsidianUiStyle.standard => const Color(0xFFE4EAD8),
+      };
+
+  static Color get posterHeaderAccent => switch (uiStyle) {
+        ObsidianUiStyle.posterDiner => const Color(0xFFFFD147),
+        ObsidianUiStyle.posterBlueprint => const Color(0xFFF2C249),
+        ObsidianUiStyle.posterJazz => const Color(0xFF52B7AE),
+        ObsidianUiStyle.posterSoda ||
+        ObsidianUiStyle.posterSheet ||
+        ObsidianUiStyle.standard =>
+          const Color(0xFFF5CF2E),
+      };
+
+  static Color get posterHeaderShadow => switch (uiStyle) {
+        ObsidianUiStyle.posterSoda => const Color(0xFFB8321C),
+        ObsidianUiStyle.posterDiner => const Color(0xFFC8372D),
+        ObsidianUiStyle.posterBlueprint => const Color(0xFFC64B1D),
+        ObsidianUiStyle.posterJazz => const Color(0xFF9E2A20),
+        ObsidianUiStyle.posterSheet || ObsidianUiStyle.standard => const Color(0xFFC0331D),
+      };
+
+  static Color get posterHeaderRule => switch (uiStyle) {
+        ObsidianUiStyle.posterDiner => const Color(0xFFFFD147),
+        ObsidianUiStyle.posterBlueprint => const Color(0xFFF2C249),
+        ObsidianUiStyle.posterJazz => const Color(0xFF475060),
+        ObsidianUiStyle.posterSoda ||
+        ObsidianUiStyle.posterSheet ||
+        ObsidianUiStyle.standard =>
+          const Color(0xFFF5CF2E),
+      };
+
+  static Color get posterDotColor => switch (uiStyle) {
+        ObsidianUiStyle.posterSoda => const Color(0xFFF5CF2E),
+        ObsidianUiStyle.posterDiner => const Color(0xFF155F60),
+        ObsidianUiStyle.posterBlueprint => const Color(0xFF1D4B7A),
+        ObsidianUiStyle.posterJazz => const Color(0xFFF0EEE9),
+        ObsidianUiStyle.posterSheet || ObsidianUiStyle.standard => const Color(0xFF221C17),
+      };
+
+  /// Fill, figure, label, and subtext colours for dashboard KPI tiles.
+  static List<(Color fill, Color figure, Color label, Color sub)> get posterKpiPalette =>
+      switch (uiStyle) {
+        ObsidianUiStyle.posterSoda => const [
+            (Color(0xFF2A6A33), Color(0xFFF5CF2E), Color(0xFFFDF8EC), Color(0xFFFDF8EC)),
+            (Color(0xFFB8351F), Color(0xFFFFF8EA), Color(0xFFFDE9A8), Color(0xFFFFF8EA)),
+            (Color(0xFF153C28), Color(0xFFF5CF2E), Color(0xFFFDF8EC), Color(0xFFFDF8EC)),
+          ],
+        ObsidianUiStyle.posterDiner => const [
+            (Color(0xFF1C7C7D), Color(0xFFFFD147), Color(0xFFE4F5F5), Color(0xFFFFFDF8)),
+            (Color(0xFFC8372D), Color(0xFFFFFDF8), Color(0xFFFFE8A3), Color(0xFFFFFDF8)),
+            (Color(0xFFFFD147), Color(0xFFA12920), Color(0xFF155F60), Color(0xFF1D2324)),
+          ],
+        ObsidianUiStyle.posterBlueprint => const [
+            (Color(0xFF1D4B7A), Color(0xFFF2C249), Color(0xFFD8E6F5), Color(0xFFFAF6EB)),
+            (Color(0xFFC64B1D), Color(0xFFFFFAF0), Color(0xFFFFE4B5), Color(0xFFFFFAF0)),
+            (Color(0xFFF2C249), Color(0xFF143558), Color(0xFF14263A), Color(0xFF14263A)),
+          ],
+        ObsidianUiStyle.posterJazz => const [
+            (Color(0xFF1F2A3C), Color(0xFFFFFFFF), Color(0xFFB8C7DC), Color(0xFFF0EEE9)),
+            (Color(0xFF542120), Color(0xFFFFFFFF), Color(0xFFF3C4BE), Color(0xFFFFF5F2)),
+            (Color(0xFF193836), Color(0xFFFFFFFF), Color(0xFFB7DEDB), Color(0xFFEEF7F6)),
+          ],
+        ObsidianUiStyle.posterSheet || ObsidianUiStyle.standard => const [
+            (Color(0xFFF5CF2E), Color(0xFF9E2B18), Color(0xFF1E4F25), Color(0xFF221C17)),
+            (Color(0xFF2A6A33), Color(0xFFF5CF2E), Color(0xFFFDF8EC), Color(0xFFFDF8EC)),
+            (Color(0xFFB8351F), Color(0xFFFFF8EA), Color(0xFFFDE9A8), Color(0xFFFFF8EA)),
+          ],
+      };
+
+  /// Hand-lettered display style for poster titles.
+  static TextStyle posterDisplay({TextStyle? base, double? size, Color? color}) {
+    return (base ?? const TextStyle()).copyWith(
+      fontFamily: fontPoster,
+      fontFamilyFallback: serifFallback,
+      fontSize: size ?? base?.fontSize,
+      fontWeight: FontWeight.w400,
+      letterSpacing: 0.2,
+      color: color ?? base?.color,
+    );
+  }
 
   static String fontPreset = 'default';
   static String customFontName = '';
@@ -259,6 +480,117 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
     allianceBlueSurface: Color(0x263B82F6),
   );
 
+  /// Vintage poster, sheet-music print: cream paper, red lettering, green.
+  static const ObsidianTokens posterSheet = ObsidianTokens(
+    ink: Color(0xFF221C17),
+    muted: Color(0xFF574B3F),
+    bg: Color(0xFFF4EAD2),
+    surface: Color(0xFFFDF8EC),
+    surface2: Color(0xFFF7EFDB),
+    surface3: Color(0xFFEFE3C6),
+    accent: Color(0xFFA9321D),
+    accent2: Color(0xFF2A6A33),
+    accent3: Color(0xFF8F6A00),
+    border: Color(0xFF8C7B62),
+    borderSubtle: Color(0xFFD9CBA8),
+    success: Color(0xFF2A6A33),
+    warning: Color(0xFF9A5B00),
+    danger: Color(0xFFA9321D),
+    allianceRed: Color(0xFFC0331D),
+    allianceBlue: Color(0xFF1F4FA8),
+    allianceRedSurface: Color(0x1AC0331D),
+    allianceBlueSurface: Color(0x1A1F4FA8),
+  );
+
+  /// Vintage poster, soda-fountain print: the content sits on a calm butter
+  /// panel under a deep green masthead; cards keep a light cream face.
+  static const ObsidianTokens posterSoda = ObsidianTokens(
+    ink: Color(0xFF221C17),
+    muted: Color(0xFF4A3F33),
+    bg: Color(0xFFF5E7A8),
+    surface: Color(0xFFFFFAF0),
+    surface2: Color(0xFFF7EED6),
+    surface3: Color(0xFFFAF3DF),
+    accent: Color(0xFF8F2A17),
+    accent2: Color(0xFF1E5638),
+    accent3: Color(0xFF153C28),
+    border: Color(0xFF6B5A3E),
+    borderSubtle: Color(0xFFD9C27A),
+    success: Color(0xFF2A6A33),
+    warning: Color(0xFF8A5200),
+    danger: Color(0xFF8F2A17),
+    allianceRed: Color(0xFFB8351F),
+    allianceBlue: Color(0xFF1F4FA8),
+    allianceRedSurface: Color(0x1AB8351F),
+    allianceBlueSurface: Color(0x1A1F4FA8),
+  );
+
+  /// Poster (Teal): warm ivory paper, turquoise & cherry red.
+  static const ObsidianTokens posterDiner = ObsidianTokens(
+    ink: Color(0xFF1D2324),
+    muted: Color(0xFF435052),
+    bg: Color(0xFFF6F1E6),
+    surface: Color(0xFFFFFDF8),
+    surface2: Color(0xFFEAF4F3),
+    surface3: Color(0xFFF3F8F7),
+    accent: Color(0xFFA12920),
+    accent2: Color(0xFF155F60),
+    accent3: Color(0xFFFFD147),
+    border: Color(0xFF1D2324),
+    borderSubtle: Color(0x331D2324),
+    success: Color(0xFF155F60),
+    warning: Color(0xFF9A5B00),
+    danger: Color(0xFFC8372D),
+    allianceRed: Color(0xFFC8372D),
+    allianceBlue: Color(0xFF1F4FA8),
+    allianceRedSurface: Color(0x1AC8372D),
+    allianceBlueSurface: Color(0x1A1F4FA8),
+  );
+
+  /// Poster (Blue): manila drafting paper, Prussian blue & signal orange.
+  static const ObsidianTokens posterBlueprint = ObsidianTokens(
+    ink: Color(0xFF14263A),
+    muted: Color(0xFF3A4F66),
+    bg: Color(0xFFEFE8D6),
+    surface: Color(0xFFFAF6EB),
+    surface2: Color(0xFFE9EFF6),
+    surface3: Color(0xFFF2F5FA),
+    accent: Color(0xFFA13A14),
+    accent2: Color(0xFF1D4B7A),
+    accent3: Color(0xFFF2C249),
+    border: Color(0xFF143558),
+    borderSubtle: Color(0x38143558),
+    success: Color(0xFF2A6A33),
+    warning: Color(0xFF9A5B00),
+    danger: Color(0xFFC64B1D),
+    allianceRed: Color(0xFFC64B1D),
+    allianceBlue: Color(0xFF1D4B7A),
+    allianceRedSurface: Color(0x1AC64B1D),
+    allianceBlueSurface: Color(0x1A1D4B7A),
+  );
+
+  /// Poster (Dark): midnight charcoal, crisp ivory, crimson & teal.
+  static const ObsidianTokens posterJazz = ObsidianTokens(
+    ink: Color(0xFFF0EEE9),
+    muted: Color(0xFFA6AAB3),
+    bg: Color(0xFF121316),
+    surface: Color(0xFF1B1D22),
+    surface2: Color(0xFF23262D),
+    surface3: Color(0xFF1F2228),
+    accent: Color(0xFFD14536),
+    accent2: Color(0xFF3C9B92),
+    accent3: Color(0xFF52B7AE),
+    border: Color(0xFF474C57),
+    borderSubtle: Color(0x1FF0EEE9),
+    success: Color(0xFF4EC992),
+    warning: Color(0xFFD99B43),
+    danger: Color(0xFFF07171),
+    allianceRed: Color(0xFFF06754),
+    allianceBlue: Color(0xFF6AA4F8),
+    allianceRedSurface: Color(0x29F06754),
+    allianceBlueSurface: Color(0x296AA4F8),
+  );
+
   static const ObsidianTokens defaultDark = ObsidianTokens(
     ink: Color(0xFFF2F1F6),
     muted: Color(0xFFB5B3C2),
@@ -355,6 +687,20 @@ class ObsidianTokens extends ThemeExtension<ObsidianTokens> {
 
   /// Serif style for page and section titles.
   static TextStyle serif({TextStyle? base, double? size, FontWeight weight = FontWeight.w500}) {
+    if (isPoster) {
+      // Poster style: titles are the bold programme serif, and those set in
+      // plain ink are printed in red, like the website's card headings.
+      final color = base?.color;
+      final inked = color == null || color == posterSheet.ink;
+      return (base ?? const TextStyle()).copyWith(
+        fontFamily: fontSerif,
+        fontFamilyFallback: serifFallback,
+        fontSize: size ?? base?.fontSize,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.15,
+        color: inked ? posterSheet.accent : color,
+      );
+    }
     return (base ?? const TextStyle()).copyWith(
       fontFamily: activeSerifFont,
       fontFamilyFallback: activeSerifFallback,

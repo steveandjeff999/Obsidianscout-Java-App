@@ -47,6 +47,7 @@ class ApiService {
   static const String keyKeepMeLoggedIn = "obsidianscout_keep_me_logged_in";
   static const String keySavedUsername = "obsidianscout_saved_username";
   static const String keyThemeMode = "obsidianscout_theme_mode";
+  static const String keyUiStyle = "obsidianscout_ui_style";
   static const String keyUseServerCustomTheme =
       "obsidianscout_use_server_custom_theme";
   static const String keyFontPreset = "obsidianscout_font_preset";
@@ -135,6 +136,9 @@ class ApiService {
   final ValueNotifier<AppSettingsModel?> settingsNotifier =
       ValueNotifier<AppSettingsModel?>(null);
 
+  /// Interface style: the standard UI or one of the vintage poster prints.
+  final ValueNotifier<ObsidianUiStyle> uiStyleNotifier =
+      ValueNotifier<ObsidianUiStyle>(ObsidianUiStyle.standard);
   final ValueNotifier<ObsidianThemeMode> obsidianThemeModeNotifier =
       ValueNotifier<ObsidianThemeMode>(ObsidianThemeMode.defaultTheme);
   final ValueNotifier<ThemeMode> themeNotifier =
@@ -284,6 +288,7 @@ class ApiService {
   /// The server refused a request because this network is temporarily blocked.
   Stream<IpBlockInfo> get onIpBlocked => _ipBlockedController.stream;
   ObsidianThemeMode get obsidianThemeMode => obsidianThemeModeNotifier.value;
+  ObsidianUiStyle get uiStyle => uiStyleNotifier.value;
   ThemeMode get themeMode => themeNotifier.value;
   bool get useServerCustomTheme => useServerCustomThemeNotifier.value;
   ThemePresetModel? get currentCustomTheme => customThemeNotifier.value;
@@ -308,6 +313,13 @@ class ApiService {
     themeNotifier.value = mode.materialThemeMode;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(keyThemeMode, mode.storageKey);
+  }
+
+  Future<void> setUiStyle(ObsidianUiStyle style) async {
+    ObsidianTokens.uiStyle = style;
+    uiStyleNotifier.value = style;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(keyUiStyle, style.storageKey);
   }
 
   Future<void> cycleThemeMode() =>
@@ -484,6 +496,10 @@ class ApiService {
       _deviceId = _generateUuidV4();
       await prefs.setString(keyDeviceId, _deviceId!);
     }
+
+    final uiStyle = ObsidianUiStyle.fromStorage(prefs.getString(keyUiStyle));
+    ObsidianTokens.uiStyle = uiStyle;
+    uiStyleNotifier.value = uiStyle;
 
     final mode = ObsidianThemeMode.fromStorage(prefs.getString(keyThemeMode));
     obsidianThemeModeNotifier.value = mode;

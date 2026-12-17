@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/obsidian_tokens.dart';
 import '../theme/obsidian_ui_theme.dart';
 
 class ObsidianGlassCard extends StatefulWidget {
@@ -43,6 +44,22 @@ class _ObsidianGlassCardState extends State<ObsidianGlassCard> {
     final effectiveRadius = (widget.borderRadius == 24.0 || widget.borderRadius == 12.0)
         ? ObsidianUITheme.getCardBorderRadius(context)
         : (widget.borderRadius >= 999.0 ? 12.0 : widget.borderRadius.clamp(0.0, 20.0));
+
+    // Poster style: cream stock in a printed double rule.
+    if (ObsidianTokens.isPoster) {
+      final card = Container(
+        margin: widget.margin,
+        width: double.infinity,
+        padding: widget.padding.add(const EdgeInsets.all(2)),
+        decoration: ObsidianUITheme.posterCardDecoration(context),
+        child: content,
+      );
+      if (widget.onTap == null) return card;
+      return MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(onTap: widget.onTap, child: card),
+      );
+    }
 
     // Static card optimization (no onTap): Render pure container without animation overhead
     if (widget.onTap == null) {

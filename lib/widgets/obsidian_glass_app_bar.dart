@@ -21,16 +21,22 @@ class ObsidianGlassAppBar extends StatelessWidget implements PreferredSizeWidget
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = ObsidianUITheme.getSurfaceColor(context);
-    final borderColor = ObsidianUITheme.getBorderColor(context);
-    final titleColor = ObsidianUITheme.getPrimaryTextColor(context);
+    // Vintage poster style: the bar is the masthead, with the page title
+    // hand-lettered and a heavy printed rule underneath.
+    final poster = ObsidianTokens.isPoster;
+    final bgColor = poster ? ObsidianTokens.posterMasthead : ObsidianUITheme.getSurfaceColor(context);
+    final borderColor = poster ? ObsidianTokens.posterMastheadInk : ObsidianUITheme.getBorderColor(context);
+    final titleColor = poster ? ObsidianTokens.posterMastheadTitle : ObsidianUITheme.getPrimaryTextColor(context);
 
     // Phones under ~420pt wide (iPhone 13/14/15 are 390pt) get a tighter bar so the title isn't squeezed.
     final narrow = MediaQuery.sizeOf(context).width < 420;
 
-    final statusColor = isOnline
-        ? ObsidianUITheme.successGreen
-        : ObsidianUITheme.warningOrange;
+    // On the soda print's green masthead the status tag is printed in yellow.
+    final statusColor = poster && ObsidianTokens.isPosterSoda
+        ? ObsidianTokens.posterMastheadInk
+        : isOnline
+            ? ObsidianUITheme.successGreen
+            : ObsidianUITheme.warningOrange;
 
     return Container(
       padding: EdgeInsets.only(
@@ -44,7 +50,7 @@ class ObsidianGlassAppBar extends StatelessWidget implements PreferredSizeWidget
         border: Border(
           bottom: BorderSide(
             color: borderColor,
-            width: 1.0,
+            width: poster ? 3.0 : 1.0,
           ),
         ),
       ),
@@ -69,7 +75,9 @@ class ObsidianGlassAppBar extends StatelessWidget implements PreferredSizeWidget
                             fontSize: 11.5,
                             height: 1.2,
                             fontWeight: FontWeight.w500,
-                            color: ObsidianUITheme.getSecondaryTextColor(context),
+                            color: poster
+                                ? ObsidianTokens.posterMastheadInk
+                                : ObsidianUITheme.getSecondaryTextColor(context),
                           ),
                         ),
                       ),
@@ -113,11 +121,16 @@ class ObsidianGlassAppBar extends StatelessWidget implements PreferredSizeWidget
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ObsidianTokens.serif(
-                    base: TextStyle(color: titleColor, height: 1.15),
-                    size: narrow ? 18.0 : 20.0,
-                    weight: FontWeight.w600,
-                  ),
+                  style: poster
+                      ? ObsidianTokens.posterDisplay(size: narrow ? 21.0 : 23.0, color: titleColor).copyWith(
+                          height: 1.2,
+                          shadows: [Shadow(color: ObsidianTokens.posterMastheadShadow, offset: const Offset(2, 2))],
+                        )
+                      : ObsidianTokens.serif(
+                          base: TextStyle(color: titleColor, height: 1.15),
+                          size: narrow ? 18.0 : 20.0,
+                          weight: FontWeight.w600,
+                        ),
                 ),
               ],
             ),

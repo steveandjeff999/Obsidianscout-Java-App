@@ -114,6 +114,9 @@ class ObsidianUITheme {
 
   /// The active preset if it has at least one customized color, or null when untouched.
   static ThemePresetModel? get activeCustomTheme {
+    // The poster styles carry their own printed palette, like the website,
+    // where team colour presets do not apply under `ui-poster`.
+    if (ObsidianTokens.isPoster) return null;
     if (!_customThemeEnabled || _customTheme == null) return null;
     return _isExplicitDefault(_customTheme!) ? null : _customTheme;
   }
@@ -145,6 +148,7 @@ class ObsidianUITheme {
 
   // Dynamic Accents (Context-free fallback)
   static Color get primaryAccent {
+    if (ObsidianTokens.isPoster) return ObsidianTokens.activePosterTokens.accent2;
     final c = activeCustomTheme;
     return _pickResolvedColor(c, c?.darkAccent, _defaultDarkAccent) ?? _activeDarkBase.accent;
   }
@@ -165,6 +169,7 @@ class ObsidianUITheme {
 
   /// Radius string a preset asks for in the given mode, or null for the site's own corners.
   static String? _presetRadius({required bool dark}) {
+    if (ObsidianTokens.isPoster) return null;
     if (!_customThemeEnabled || _customTheme == null) return null;
     final t = _customTheme!;
     var r = dark
@@ -291,6 +296,10 @@ class ObsidianUITheme {
   static ThemeData get darkTheme => _buildTheme(Brightness.dark, useDefaultDark: false);
   static ThemeData get lightTheme => _buildTheme(Brightness.light, useDefaultDark: false);
 
+  /// The vintage poster theme for the active poster print.
+  static ThemeData get posterTheme =>
+      _buildTheme(ObsidianTokens.isPosterDark ? Brightness.dark : Brightness.light, useDefaultDark: false);
+
   static TextTheme _textTheme(ObsidianTokens t, Color ink, Color muted) {
     TextStyle serif(double size, FontWeight w) => TextStyle(
           fontFamily: ObsidianTokens.activeSerifFont,
@@ -331,9 +340,12 @@ class ObsidianUITheme {
 
   static ThemeData _buildTheme(Brightness brightness, {bool useDefaultDark = false}) {
     final dark = brightness == Brightness.dark;
-    final base = dark
-        ? (useDefaultDark ? ObsidianTokens.defaultDark : ObsidianTokens.dark)
-        : ObsidianTokens.light;
+    final poster = ObsidianTokens.isPoster && (dark == ObsidianTokens.isPosterDark);
+    final base = poster
+        ? ObsidianTokens.activePosterTokens
+        : dark
+            ? (useDefaultDark ? ObsidianTokens.defaultDark : ObsidianTokens.dark)
+            : ObsidianTokens.light;
     final custom = activeCustomTheme;
 
     final effectiveAccent = _pickResolvedColor(
@@ -422,7 +434,7 @@ class ObsidianUITheme {
         );
     final containerSide = BorderSide(color: borderColor);
 
-    return ThemeData(
+    final theme = ThemeData(
       useMaterial3: true,
       brightness: brightness,
       scaffoldBackgroundColor: bgSolid,
@@ -679,6 +691,148 @@ class ObsidianUITheme {
         overlayColor: accent.withValues(alpha: 0.14),
       ),
     );
+    return poster ? _posterOverrides(theme, tokens) : theme;
+  }
+
+  /// The printed-poster look on top of the regular theme, as on the website's
+  /// `ui-poster` skin: molded 1950s/60s rounded panels, bold serif headings,
+  /// pill buttons with an ink rule, and token-driven print palettes.
+  static ThemeData _posterOverrides(ThemeData theme, ObsidianTokens t) {
+    final borderInk = ObsidianTokens.posterBorderInk;
+    final btnFill = ObsidianTokens.posterAccentBtn;
+    final btnInk = ObsidianTokens.posterAccentBtnInk;
+    final highlight = ObsidianTokens.posterHighlight;
+    final soda = ObsidianTokens.isPosterSoda;
+    final pill = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(999),
+      side: BorderSide(color: borderInk, width: 1.5),
+    );
+    TextStyle display(double size) => ObsidianTokens.posterDisplay(size: size, color: t.accent).copyWith(
+          height: 1.15,
+          shadows: [Shadow(color: ObsidianTokens.posterMastheadShadow, offset: const Offset(2, 2))],
+        );
+    TextStyle program(double size, {Color? color}) => TextStyle(
+          fontFamily: ObsidianTokens.fontSerif,
+          fontFamilyFallback: ObsidianTokens.serifFallback,
+          fontSize: size,
+          fontWeight: FontWeight.w800,
+          color: color ?? t.accent,
+          height: 1.2,
+          letterSpacing: 0.1,
+        );
+    final buttonText = TextStyle(
+      fontFamily: ObsidianTokens.activeSansFont,
+      fontFamilyFallback: ObsidianTokens.activeSansFallback,
+      fontSize: 14,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.3,
+    );
+    const buttonPad = EdgeInsets.symmetric(horizontal: 20, vertical: 11);
+    final cardShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(18),
+      side: BorderSide(color: borderInk, width: 1.5),
+    );
+    OutlineInputBorder field(Color c, double w) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: c, width: w),
+        );
+
+    return theme.copyWith(
+      textTheme: theme.textTheme.copyWith(
+        displayLarge: display(46),
+        displayMedium: display(38),
+        displaySmall: display(32),
+        headlineLarge: program(28, color: t.accent),
+        headlineMedium: program(24, color: t.accent),
+        headlineSmall: program(20, color: t.accent),
+        titleLarge: program(18, color: t.accent),
+      ),
+      appBarTheme: theme.appBarTheme.copyWith(
+        backgroundColor: ObsidianTokens.posterMasthead,
+        foregroundColor: ObsidianTokens.posterMastheadInk,
+        titleTextStyle: ObsidianTokens.posterDisplay(size: 22, color: ObsidianTokens.posterMastheadTitle),
+        iconTheme: IconThemeData(color: ObsidianTokens.posterMastheadInk),
+        actionsIconTheme: IconThemeData(color: ObsidianTokens.posterMastheadInk),
+        shape: Border(bottom: BorderSide(color: ObsidianTokens.posterMastheadInk, width: 3)),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          padding: buttonPad,
+          textStyle: buttonText,
+          backgroundColor: btnFill,
+          foregroundColor: btnInk,
+          shape: pill,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          padding: buttonPad,
+          textStyle: buttonText,
+          backgroundColor: btnFill,
+          foregroundColor: btnInk,
+          shape: pill,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          padding: buttonPad,
+          textStyle: buttonText,
+          backgroundColor: t.surface,
+          foregroundColor: t.ink,
+          side: BorderSide(color: borderInk, width: 1.5),
+          shape: pill,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: t.accent,
+          textStyle: buttonText,
+          shape: const StadiumBorder(),
+        ),
+      ),
+      floatingActionButtonTheme: theme.floatingActionButtonTheme.copyWith(
+        backgroundColor: btnFill,
+        foregroundColor: btnInk,
+        shape: CircleBorder(side: BorderSide(color: borderInk, width: 2)),
+      ),
+      cardTheme: theme.cardTheme.copyWith(shape: cardShape),
+      dialogTheme: theme.dialogTheme.copyWith(
+        shape: cardShape,
+        titleTextStyle: program(22),
+      ),
+      inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+        fillColor: ObsidianTokens.posterInputFill,
+        border: field(t.border, 1.5),
+        enabledBorder: field(t.border, 1.5),
+        focusedBorder: field(soda ? const Color(0xFF153C28) : highlight, 2),
+        labelStyle: TextStyle(color: t.muted, fontSize: 13.5, fontWeight: FontWeight.w600, letterSpacing: 0.3),
+      ),
+      chipTheme: theme.chipTheme.copyWith(
+        backgroundColor: t.surface,
+        shape: StadiumBorder(side: BorderSide(color: borderInk)),
+        side: BorderSide(color: borderInk),
+      ),
+      snackBarTheme: theme.snackBarTheme.copyWith(
+        backgroundColor: ObsidianTokens.posterHeaderBg,
+        contentTextStyle: TextStyle(color: ObsidianTokens.posterHeaderInk, fontWeight: FontWeight.w600),
+      ),
+      tabBarTheme: theme.tabBarTheme.copyWith(
+        indicatorColor: btnFill,
+        labelStyle: program(15, color: t.ink),
+      ),
+      navigationBarTheme: theme.navigationBarTheme.copyWith(
+        backgroundColor: ObsidianTokens.posterMasthead,
+        indicatorColor: soda ? highlight : btnFill.withValues(alpha: 0.2),
+      ),
+      navigationRailTheme: theme.navigationRailTheme.copyWith(
+        backgroundColor: ObsidianTokens.posterMasthead,
+        indicatorColor: soda ? highlight : btnFill.withValues(alpha: 0.2),
+      ),
+      drawerTheme: theme.drawerTheme.copyWith(backgroundColor: t.surface),
+      dividerTheme: DividerThemeData(color: t.border, thickness: 1, space: 1),
+    );
   }
 
   static bool isDark(BuildContext context) {
@@ -859,9 +1013,73 @@ class ObsidianUITheme {
     return (defaultRadius ?? ObsidianTokens.radius).clamp(0.0, 16.0).toDouble();
   }
 
+  /// Poster style card face: molded 1950s/60s rounded card with double-rule trim.
+  static BoxDecoration posterCardDecoration(BuildContext context, {Color? borderColor}) {
+    return BoxDecoration(
+      color: getSurfaceColor(context),
+      borderRadius: BorderRadius.circular(18),
+      border: PosterDoubleRule(color: borderColor ?? ObsidianTokens.posterBorderInk),
+    );
+  }
+
   static TextStyle tabularFigures({TextStyle? style}) {
     return (style ?? const TextStyle()).copyWith(
       fontFeatures: const [FontFeature.tabularFigures()],
+    );
+  }
+}
+
+/// A printed double rule: a heavier outer line and a fine inner line with a
+/// gap of the card's own colour between them, like the frames on the website's
+/// poster cards. Used as a [BoxDecoration.border].
+class PosterDoubleRule extends BoxBorder {
+  final Color color;
+  final double outer;
+  final double gap;
+  final double inner;
+
+  const PosterDoubleRule({required this.color, this.outer = 1.5, this.gap = 3, this.inner = 1});
+
+  double get _width => outer + gap + inner;
+
+  @override
+  BorderSide get top => BorderSide(color: color, width: _width);
+
+  @override
+  BorderSide get bottom => BorderSide(color: color, width: _width);
+
+  @override
+  bool get isUniform => true;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(_width);
+
+  @override
+  ShapeBorder scale(double t) =>
+      PosterDoubleRule(color: color, outer: outer * t, gap: gap * t, inner: inner * t);
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    TextDirection? textDirection,
+    BoxShape shape = BoxShape.rectangle,
+    BorderRadius? borderRadius,
+  }) {
+    final radius = borderRadius ?? BorderRadius.zero;
+    final outerPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = outer;
+    final innerPaint = Paint()
+      ..color = color.withValues(alpha: 0.55)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = inner;
+    canvas.drawRRect(radius.toRRect(rect.deflate(outer / 2)), outerPaint);
+    final innerRect = rect.deflate(outer + gap + inner / 2);
+    canvas.drawRRect(
+      BorderRadius.circular(math.max(0, radius.topLeft.x - outer - gap)).toRRect(innerRect),
+      innerPaint,
     );
   }
 }
