@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/config_models.dart';
 import 'obsidian_page_transitions.dart';
 import 'obsidian_tokens.dart';
+import 'poster_shapes.dart';
 
 /// App theme. Colors, type and corners mirror the website design layer
 /// (see [ObsidianTokens]). A server theme preset still overrides the tokens,
@@ -729,8 +730,8 @@ class ObsidianUITheme {
     );
     const buttonPad = EdgeInsets.symmetric(horizontal: 20, vertical: 11);
     final cardShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(18),
-      side: BorderSide(color: borderInk, width: 1.5),
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: borderInk, width: 1.8),
     );
     OutlineInputBorder field(Color c, double w) => OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -811,7 +812,7 @@ class ObsidianUITheme {
       ),
       chipTheme: theme.chipTheme.copyWith(
         backgroundColor: t.surface,
-        shape: StadiumBorder(side: BorderSide(color: borderInk)),
+        shape: const GoogiePennantShapeBorder(),
         side: BorderSide(color: borderInk),
       ),
       snackBarTheme: theme.snackBarTheme.copyWith(
@@ -820,7 +821,14 @@ class ObsidianUITheme {
       ),
       tabBarTheme: theme.tabBarTheme.copyWith(
         indicatorColor: btnFill,
-        labelStyle: program(15, color: t.ink),
+        indicatorSize: TabBarIndicatorSize.tab,
+        indicator: ShapeDecoration(
+          color: btnFill,
+          shape: TrapezoidTabShapeBorder(borderColor: borderInk),
+        ),
+        labelColor: btnInk,
+        unselectedLabelColor: t.muted,
+        labelStyle: program(14, color: btnInk),
       ),
       navigationBarTheme: theme.navigationBarTheme.copyWith(
         backgroundColor: ObsidianTokens.posterMasthead,
@@ -1013,11 +1021,11 @@ class ObsidianUITheme {
     return (defaultRadius ?? ObsidianTokens.radius).clamp(0.0, 16.0).toDouble();
   }
 
-  /// Poster style card face: molded 1950s/60s rounded card with double-rule trim.
-  static BoxDecoration posterCardDecoration(BuildContext context, {Color? borderColor}) {
+  /// Poster style card face: rounded 1950s molded cardstock with double-rule trim.
+  static Decoration posterCardDecoration(BuildContext context, {Color? borderColor}) {
     return BoxDecoration(
       color: getSurfaceColor(context),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       border: PosterDoubleRule(color: borderColor ?? ObsidianTokens.posterBorderInk),
     );
   }

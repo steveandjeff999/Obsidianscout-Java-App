@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/obsidian_tokens.dart';
+import '../theme/poster_shapes.dart';
 
 /// Plain page header matching the site: serif title, muted description, optional actions.
 /// Mirrors `.main-content .card:has(h1)` in `design.css`.
@@ -88,7 +89,7 @@ class ObsidianPageHeader extends StatelessWidget {
     );
   }
 
-  /// Poster style: compact 1950s/60s rounded marquee banner.
+  /// Poster style: compact concave-corner marquee plaque.
   Widget _poster(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final titleSize = (width * 0.026).clamp(22.0, 34.0);
@@ -96,12 +97,13 @@ class ObsidianPageHeader extends StatelessWidget {
       padding: padding.add(const EdgeInsets.only(bottom: 4)),
       child: Container(
         width: double.infinity,
-        padding: EdgeInsets.symmetric(horizontal: width < 600 ? 16 : 24, vertical: 16),
-        decoration: BoxDecoration(
+        padding: EdgeInsets.symmetric(horizontal: width < 600 ? 18 : 28, vertical: 18),
+        decoration: ShapeDecoration(
           color: ObsidianTokens.posterHeaderBg,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: ObsidianTokens.posterBorderInk, width: 2),
-          boxShadow: const [BoxShadow(color: Color(0x2E000000), offset: Offset(3, 4))],
+          shape: ConcavePlaqueShapeBorder(
+            borderColor: ObsidianTokens.posterBorderInk,
+            innerRuleColor: ObsidianTokens.posterHeaderRule,
+          ),
         ),
         child: Column(
           children: [

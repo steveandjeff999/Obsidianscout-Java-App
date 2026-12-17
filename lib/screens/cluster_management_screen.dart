@@ -264,6 +264,7 @@ class _ClusterManagementScreenState extends State<ClusterManagementScreen>
         return ObsidianUITheme.warningOrange;
       case 'dead':
       case 'offline':
+      case 'unresponsive':
       case 'inactive':
       case 'error':
         return ObsidianUITheme.errorRed;

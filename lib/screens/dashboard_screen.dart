@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../models/team_match_models.dart';
@@ -5,6 +6,7 @@ import '../services/api_service.dart';
 import '../theme/obsidian_responsive.dart';
 import '../theme/obsidian_tokens.dart';
 import '../theme/obsidian_ui_theme.dart';
+import '../theme/poster_shapes.dart';
 import 'team_details_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -798,12 +800,13 @@ extension on _HeroCard {
     final ink = ObsidianTokens.posterHeaderInk;
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: compact ? 18 : 28, vertical: compact ? 18 : 22),
-      decoration: BoxDecoration(
+      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: compact ? 18 : 22),
+      decoration: ShapeDecoration(
         color: ObsidianTokens.posterHeaderBg,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: ObsidianTokens.posterBorderInk, width: 2),
-        boxShadow: const [BoxShadow(color: Color(0x2E000000), offset: Offset(3, 4))],
+        shape: ConcavePlaqueShapeBorder(
+          borderColor: ObsidianTokens.posterBorderInk,
+          innerRuleColor: ObsidianTokens.posterHeaderRule,
+        ),
       ),
       child: Column(
         children: [
@@ -844,64 +847,113 @@ class _PosterKpiBlob extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = ObsidianTokens.posterKpiPalette;
-    final (fill, figure, label, sub) = palette[index % palette.length];
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
-      side: BorderSide(color: ObsidianTokens.posterBorderInk, width: 1.8),
+    final (fill, figure, label, _) = palette[index % palette.length];
+    final shape = CircleBorder(
+      side: BorderSide(color: ObsidianTokens.posterBorderInk, width: 2),
     );
-    return Material(
-      color: fill,
-      shape: shape,
-      elevation: 0,
-      shadowColor: Colors.transparent,
-      child: InkWell(
-        onTap: item.onTap,
-        customBorder: shape,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                item.title.toUpperCase(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.9,
-                  color: label,
-                  height: 1.2,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Container(height: 1, color: label.withValues(alpha: 0.35)),
-              const SizedBox(height: 8),
-              Text(
-                item.value,
-                maxLines: 1,
-                style: ObsidianUITheme.tabularFigures(
-                  style: ObsidianTokens.serif(
-                    base: TextStyle(color: figure, height: 1.1),
-                    size: 28,
-                    weight: FontWeight.w800,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: 118,
+          minHeight: 118,
+          maxWidth: 152,
+          maxHeight: 152,
+        ),
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Material(
+            color: fill,
+            shape: shape,
+            clipBehavior: Clip.antiAlias,
+            elevation: 0,
+            shadowColor: Colors.transparent,
+            child: InkWell(
+              onTap: item.onTap,
+              customBorder: shape,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned.fill(
+                    left: 6,
+                    right: 6,
+                    top: 6,
+                    bottom: 6,
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: _AtomicOrbitPainter(color: label.withValues(alpha: 0.42)),
+                      ),
+                    ),
                   ),
-                ),
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          item.title.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.7,
+                            color: label,
+                            height: 1.15,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          item.value,
+                          maxLines: 1,
+                          style: ObsidianUITheme.tabularFigures(
+                            style: ObsidianTokens.serif(
+                              base: TextStyle(color: figure, height: 1.05),
+                              size: 28,
+                              weight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                item.subtext,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: sub),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+class _AtomicOrbitPainter extends CustomPainter {
+  final Color color;
+
+  const _AtomicOrbitPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(-22 * math.pi / 180);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset.zero,
+        width: size.width * 0.86,
+        height: size.height * 0.32,
+      ),
+      paint,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_AtomicOrbitPainter oldDelegate) => oldDelegate.color != color;
 }
 
 class _HeroBadge extends StatelessWidget {

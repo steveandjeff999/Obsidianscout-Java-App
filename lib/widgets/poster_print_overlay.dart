@@ -71,6 +71,40 @@ class _HalftonePainter extends CustomPainter {
         canvas.drawCircle(Offset(x, y), maxRadius * k, paint);
       }
     }
+
+    // Small, non-distracting 1950s edge ornaments strictly near outer margins.
+    final ornFill = Paint()..color = color.withValues(alpha: 0.13);
+    final ornStroke = Paint()
+      ..color = color.withValues(alpha: 0.15)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3;
+
+    void drawStarburst(Offset c, double r) {
+      final inner = r * 0.28;
+      final path = Path()
+        ..moveTo(c.dx, c.dy - r)
+        ..lineTo(c.dx + inner, c.dy - inner)
+        ..lineTo(c.dx + r, c.dy)
+        ..lineTo(c.dx + inner, c.dy + inner)
+        ..lineTo(c.dx, c.dy + r)
+        ..lineTo(c.dx - inner, c.dy + inner)
+        ..lineTo(c.dx - r, c.dy)
+        ..lineTo(c.dx - inner, c.dy - inner)
+        ..close();
+      canvas.drawPath(path, ornFill);
+    }
+
+    void drawRegMark(Offset c, double r) {
+      canvas.drawCircle(c, r, ornStroke);
+      canvas.drawLine(Offset(c.dx - r - 3, c.dy), Offset(c.dx + r + 3, c.dy), ornStroke);
+      canvas.drawLine(Offset(c.dx, c.dy - r - 3), Offset(c.dx, c.dy + r + 3), ornStroke);
+    }
+
+    drawStarburst(Offset(26, size.height * 0.22), 9);
+    drawStarburst(Offset(size.width - 26, size.height * 0.20), 8);
+    drawStarburst(Offset(22, size.height * 0.65), 7);
+    drawRegMark(Offset(24, size.height * 0.42), 5);
+    drawRegMark(Offset(size.width - 24, size.height * 0.46), 5);
   }
 
   @override

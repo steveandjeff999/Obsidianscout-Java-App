@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../theme/obsidian_tokens.dart';
+import '../theme/poster_shapes.dart';
 import 'obsidian_desktop_sidebar.dart';
 import 'obsidian_nav_search.dart';
 import 'obsidian_user_avatar.dart';
@@ -184,18 +185,16 @@ class _PosterMastheadState extends State<PosterMasthead> {
         ? ObsidianTokens.posterHighlight
         : (online ? _tokens.success : ObsidianTokens.posterAccentBtn);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: darkField ? Colors.transparent : _tokens.surface,
-        border: Border.all(
-          color: darkField ? _lineInk : ObsidianTokens.posterBorderInk,
-          width: 1.3,
-        ),
-        borderRadius: BorderRadius.circular(999),
+      padding: const EdgeInsets.fromLTRB(10, 4, 16, 4),
+      decoration: ShapeDecoration(
+        color: darkField ? _tokens.surface.withValues(alpha: 0.14) : _tokens.surface,
+        shape: const GoogiePennantShapeBorder(),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          Container(width: 3, height: 12, color: fg),
+          const SizedBox(width: 6),
           Icon(Icons.circle, size: 7, color: fg),
           const SizedBox(width: 6),
           Text(
@@ -255,8 +254,15 @@ class _PosterMastheadState extends State<PosterMasthead> {
     void separator() {
       if (entries.isEmpty) return;
       entries.add(Padding(
-        padding: EdgeInsets.symmetric(horizontal: compact ? 2 : 5),
-        child: Text('·', style: TextStyle(color: _lineInk, fontWeight: FontWeight.w700, fontSize: size)),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 6),
+        child: Text(
+          '✳',
+          style: TextStyle(
+            color: _soda ? ObsidianTokens.posterHighlight : ObsidianTokens.posterAccentBtn,
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
+          ),
+        ),
       ));
     }
 
@@ -453,26 +459,22 @@ class _PosterMastheadState extends State<PosterMasthead> {
       ],
       builder: (context, controller, _) => Tooltip(
         message: username,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: () => controller.isOpen ? controller.close() : controller.open(),
-          child: Container(
-            width: 44,
-            height: 44,
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _tokens.surface,
-              border: Border.all(color: borderInk, width: 2),
-            ),
-            child: Container(
-              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: borderInk, width: 1)),
-              padding: const EdgeInsets.all(1.5),
-              child: ObsidianUserAvatar(
-                profilePicture: user?.profilePicture,
-                username: username,
-                size: 32,
-                serverUrl: api.currentServerUrl,
+        child: Material(
+          color: ObsidianTokens.posterAccentBtn,
+          shape: ScallopedSealShapeBorder(borderColor: borderInk),
+          child: InkWell(
+            customBorder: ScallopedSealShapeBorder(borderColor: borderInk),
+            onTap: () => controller.isOpen ? controller.close() : controller.open(),
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(
+                child: ObsidianUserAvatar(
+                  profilePicture: user?.profilePicture,
+                  username: username,
+                  size: 28,
+                  serverUrl: api.currentServerUrl,
+                ),
               ),
             ),
           ),
