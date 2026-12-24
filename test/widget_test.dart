@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:obsidianscout_app/theme/obsidian_tokens.dart';
 import 'package:obsidianscout_app/theme/obsidian_ui_theme.dart';
 import 'package:obsidianscout_app/services/api_service.dart';
 import 'package:obsidianscout_app/models/config_models.dart';
@@ -57,6 +58,8 @@ void main() {
   });
 
   test('ObsidianUITheme provides dark mode theme', () {
+    ObsidianTokens.uiStyle = ObsidianUiStyle.standard;
+    addTearDown(() => ObsidianTokens.uiStyle = ObsidianUiStyle.frosted);
     final theme = ObsidianUITheme.darkTheme;
     expect(theme.brightness, Brightness.dark);
     expect(theme.scaffoldBackgroundColor, ObsidianUITheme.background);

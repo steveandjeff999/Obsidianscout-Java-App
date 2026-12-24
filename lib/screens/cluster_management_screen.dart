@@ -1480,8 +1480,16 @@ class _ClusterManagementScreenState extends State<ClusterManagementScreen>
                     else
                       _badge('Peer', ObsidianUITheme.defaultPrimaryAccent,
                           const Color(0x333B82F6)),
-                    _badge(node.status.toUpperCase(), statusColor,
-                        statusColor.withValues(alpha: 0.15)),
+                    if (node.status.toLowerCase() == 'unresponsive')
+                      Tooltip(
+                        message:
+                            'The database on this server answers, but its web server does not. Check its logs and restart the app.',
+                        child: _badge('WEB SERVER NOT RESPONDING', statusColor,
+                            statusColor.withValues(alpha: 0.15)),
+                      )
+                    else
+                      _badge(node.status.toUpperCase(), statusColor,
+                          statusColor.withValues(alpha: 0.15)),
                   ],
                 ),
               ),
@@ -2623,8 +2631,16 @@ class _ClusterManagementScreenState extends State<ClusterManagementScreen>
                     else
                       _badge('Remote', ObsidianUITheme.defaultPrimaryAccent,
                           const Color(0x333B82F6)),
-                    _badge(node.status, statusColor,
-                        statusColor.withValues(alpha: 0.15)),
+                    if (node.status.toLowerCase() == 'unresponsive')
+                      Tooltip(
+                        message:
+                            'The database on this server answers, but its web server does not. Check its logs and restart the app.',
+                        child: _badge('Web server not responding', statusColor,
+                            statusColor.withValues(alpha: 0.15)),
+                      )
+                    else
+                      _badge(node.status, statusColor,
+                          statusColor.withValues(alpha: 0.15)),
                   ],
                 ),
               ),

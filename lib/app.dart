@@ -19,6 +19,7 @@ class ObsidianscoutApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([
         apiService.uiStyleNotifier,
+        apiService.pageColorsEnabledNotifier,
         apiService.obsidianThemeModeNotifier,
         apiService.themeNotifier,
         apiService.useServerCustomThemeNotifier,

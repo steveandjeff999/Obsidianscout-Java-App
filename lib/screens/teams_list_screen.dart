@@ -8,6 +8,7 @@ import '../services/live_refresh.dart';
 import '../theme/obsidian_ui_theme.dart';
 import '../theme/obsidian_responsive.dart';
 import '../widgets/obsidian_glass_card.dart';
+import '../widgets/team_avatar.dart';
 import 'team_details_screen.dart';
 
 class TeamsListScreen extends StatefulWidget {
@@ -359,15 +360,28 @@ class _TeamsListScreenState extends State<TeamsListScreen> with LiveRefresh<Team
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  team.nickname ?? team.name ?? 'Team ${team.teamNumber}',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: primaryTextColor,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    TeamAvatarBadge(
+                      apiService: widget.apiService,
+                      eventKey: widget.apiService.currentSettings?.eventKey ?? '',
+                      teamNumber: team.teamNumber,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        team.nickname ?? team.name ?? 'Team ${team.teamNumber}',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: primaryTextColor,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
                 if (team.name != null && team.nickname != null)
                   Text(

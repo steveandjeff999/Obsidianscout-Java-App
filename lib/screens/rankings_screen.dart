@@ -7,6 +7,7 @@ import '../services/live_refresh.dart';
 import '../theme/obsidian_ui_theme.dart';
 import '../theme/obsidian_responsive.dart';
 import '../widgets/obsidian_glass_card.dart';
+import '../widgets/team_avatar.dart';
 import 'team_details_screen.dart';
 
 class RankingsScreen extends StatefulWidget {
@@ -579,9 +580,23 @@ class _RankingsScreenState extends State<RankingsScreen> with LiveRefresh<Rankin
                 DataCell(
                   InkWell(
                     onTap: () => _openTeamDetails(t),
-                    child: Text(
-                      t.teamNumber.toString(),
-                      style: TextStyle(fontWeight: FontWeight.bold, color: ObsidianUITheme.primaryAccent),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TeamAvatarBadge(
+                          apiService: widget.apiService,
+                          eventKey: _selectedEventKey,
+                          teamNumber: t.teamNumber,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          t.teamNumber.toString(),
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: ObsidianUITheme.primaryAccent),
+                        ),
+                      ],
                     ),
                   ),
                 ),

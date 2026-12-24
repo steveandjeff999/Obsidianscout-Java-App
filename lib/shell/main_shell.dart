@@ -43,6 +43,8 @@ import '../widgets/poster_masthead.dart';
 import '../widgets/obsidian_desktop_tab_bar.dart';
 import '../widgets/obsidian_drawer.dart';
 import '../widgets/obsidian_glass_app_bar.dart';
+import '../widgets/command_palette_dialog.dart';
+import '../widgets/next_match_toast.dart';
 import 'launch_lock_screen.dart';
 import 'shell_screen_registry.dart';
 
@@ -146,13 +148,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   /// Ctrl+K bumps this so the desktop sidebar focuses its page search.
   final ValueNotifier<int> _sidebarSearchRequests = ValueNotifier<int>(0);
 
-  /// Ctrl+K: focus the sidebar search on desktop, open the drawer (which has the search box) on mobile.
+  /// Ctrl+K / Cmd+K: opens the global command palette (pages, teams, matches, quick actions).
   void _openPageSearch() {
-    if (ObsidianResponsive.isDesktop(context, overrideMode: widget.apiService.uiMode)) {
-      _sidebarSearchRequests.value++;
-    } else {
-      _scaffoldKey.currentState?.openDrawer();
-    }
+    CommandPaletteDialog.show(
+      context,
+      apiService: widget.apiService,
+      onNavigateScreen: _navigateScreen,
+      onOpenQrScanner: _openQrScanner,
+    );
   }
   bool _wakelockEnabled = false;
 
@@ -1257,6 +1260,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final mobileAppBarHeight = MediaQuery.paddingOf(context).top + 62.0;
 
     // Floats over the page, so showing it or the bottom bar moving never shifts the page's content.
+    final bool onScoutingForm = _scoutingScreens.contains(isDesktopTabs ? _activeScreenIndex : _currentIndex);
     final pageArea = Stack(
       children: [
         Positioned.fill(child: mainIndexedStack),
@@ -1267,6 +1271,41 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           right: 0,
           bottom: isDesktop ? 2 : MediaQuery.of(context).padding.bottom + (_isBarsVisible ? 70 : 4),
           child: IgnorePointer(child: LastUpdatedLine(apiService: widget.apiService)),
+        ),
+        Positioned(
+          right: 16,
+          left: isDesktop ? null : 16,
+          bottom: isDesktop ? 20 : MediaQuery.of(context).padding.bottom + (_isBarsVisible ? 84 : 18),
+          child: Align(
+            alignment: Alignment.bottomRight,
+            child: NextMatchToast(
+              apiService: widget.apiService,
+              hidden: onScoutingForm || !_isAuthenticated || _isLaunchLocked,
+              onOpenAssignment: (a) {
+                if (a.assignmentType == 'PIT') {
+                  _navigateToPitScout(
+                    targetTeamNumber: a.targetTeamNumber,
+                    sourceAssignmentId: a.id,
+                  );
+                } else if (a.assignmentType == 'QUALITATIVE') {
+                  _navigateToQualScout(
+                    matchKey: a.matchKey,
+                    matchNumber: a.matchNumber,
+                    allianceColor: a.allianceColor ?? a.targetAlliance,
+                    targetTeamNumber: a.targetTeamNumber,
+                    sourceAssignmentId: a.id,
+                  );
+                } else {
+                  _navigateToMatchScout(
+                    matchKey: a.matchKey,
+                    matchNumber: a.matchNumber,
+                    targetTeamNumber: a.targetTeamNumber,
+                    sourceAssignmentId: a.id,
+                  );
+                }
+              },
+            ),
+          ),
         ),
       ],
     );
@@ -1291,6 +1330,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             },
             const SingleActivator(LogicalKeyboardKey.keyQ, control: true): _openQrScanner,
             const SingleActivator(LogicalKeyboardKey.keyK, control: true): _openPageSearch,
+            const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _openPageSearch,
           }
         : <ShortcutActivator, VoidCallback>{
             const SingleActivator(LogicalKeyboardKey.digit1, control: true): () => _navigateScreen(0),
@@ -1307,6 +1347,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             },
             const SingleActivator(LogicalKeyboardKey.keyQ, control: true): _openQrScanner,
             const SingleActivator(LogicalKeyboardKey.keyK, control: true): _openPageSearch,
+            const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _openPageSearch,
           };
 
     final shell = CallbackShortcuts(

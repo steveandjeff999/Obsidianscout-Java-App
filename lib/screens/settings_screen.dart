@@ -868,42 +868,67 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    ValueListenableBuilder<ObsidianThemeMode>(
-                      valueListenable: widget.apiService.obsidianThemeModeNotifier,
-                      builder: (context, currentMode, _) {
-                        return DropdownButton<ObsidianThemeMode>(
-                          isExpanded: true,
-                          value: currentMode,
-                          dropdownColor:
-                              ObsidianUITheme.getSurfaceColor(context),
-                          style: TextStyle(
-                              color: primaryTextColor,
-                              fontWeight: FontWeight.bold),
-                          underline: Container(
-                              height: 2,
-                              color: ObsidianUITheme.getPrimaryAccent(context)),
-                          items: const [
-                            DropdownMenuItem(
-                                value: ObsidianThemeMode.defaultTheme,
-                                child: Text('Default (Dark Grey)')),
-                            DropdownMenuItem(
-                                value: ObsidianThemeMode.dark,
-                                child: Text('Dark Mode')),
-                            DropdownMenuItem(
-                                value: ObsidianThemeMode.light,
-                                child: Text('Light Mode')),
-                            DropdownMenuItem(
-                                value: ObsidianThemeMode.system,
-                                child: Text('System Default')),
-                          ],
-                          // The poster styles are always printed on paper.
-                          onChanged: ObsidianTokens.isPoster
-                              ? null
-                              : (newMode) async {
-                                  if (newMode != null) {
-                                    await widget.apiService.setObsidianThemeMode(newMode);
-                                  }
-                                },
+                    ValueListenableBuilder<ObsidianUiStyle>(
+                      valueListenable: widget.apiService.uiStyleNotifier,
+                      builder: (context, uiStyle, _) {
+                        return ValueListenableBuilder<ObsidianThemeMode>(
+                          valueListenable:
+                              widget.apiService.obsidianThemeModeNotifier,
+                          builder: (context, currentMode, _) {
+                            final frosted = uiStyle.isFrosted;
+                            final poster = uiStyle.isPoster;
+                            final effectiveValue = frosted
+                                ? (currentMode == ObsidianThemeMode.light
+                                    ? ObsidianThemeMode.light
+                                    : ObsidianThemeMode.dark)
+                                : currentMode;
+                            return DropdownButton<ObsidianThemeMode>(
+                              isExpanded: true,
+                              value: effectiveValue,
+                              dropdownColor:
+                                  ObsidianUITheme.getSurfaceColor(context),
+                              style: TextStyle(
+                                  color: primaryTextColor,
+                                  fontWeight: FontWeight.bold),
+                              underline: Container(
+                                  height: 2,
+                                  color:
+                                      ObsidianUITheme.getPrimaryAccent(context)),
+                              items: frosted
+                                  ? const [
+                                      DropdownMenuItem(
+                                          value: ObsidianThemeMode.dark,
+                                          child: Text('Dark Mode')),
+                                      DropdownMenuItem(
+                                          value: ObsidianThemeMode.light,
+                                          child: Text('Light Mode')),
+                                    ]
+                                  : const [
+                                      DropdownMenuItem(
+                                          value: ObsidianThemeMode.defaultTheme,
+                                          child: Text(
+                                              'Default (Old — Dark Grey & Purple)')),
+                                      DropdownMenuItem(
+                                          value: ObsidianThemeMode.dark,
+                                          child: Text('Dark Mode')),
+                                      DropdownMenuItem(
+                                          value: ObsidianThemeMode.light,
+                                          child: Text('Light Mode')),
+                                      DropdownMenuItem(
+                                          value: ObsidianThemeMode.system,
+                                          child: Text('System Default')),
+                                    ],
+                              // The poster styles are always printed on paper.
+                              onChanged: poster
+                                  ? null
+                                  : (newMode) async {
+                                      if (newMode != null) {
+                                        await widget.apiService
+                                            .setObsidianThemeMode(newMode);
+                                      }
+                                    },
+                            );
+                          },
                         );
                       },
                     ),
@@ -944,8 +969,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               color: ObsidianUITheme.getPrimaryAccent(context)),
                           items: [
                             DropdownMenuItem(
+                                value: ObsidianUiStyle.frosted,
+                                child: Text(context.tr(
+                                    'config.ui_style_frosted',
+                                    'Frosted Monochrome (Default)'))),
+                            DropdownMenuItem(
                                 value: ObsidianUiStyle.standard,
-                                child: Text(context.tr('config.ui_style_standard', 'Standard'))),
+                                child: Text(context.tr(
+                                    'config.ui_style_standard',
+                                    'Default (Old — Dark Grey & Purple)'))),
                             DropdownMenuItem(
                                 value: ObsidianUiStyle.posterSheet,
                                 child: Text(context.tr('config.ui_style_poster_sheet', 'Poster (Cream)'))),
@@ -971,6 +1003,118 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       },
                     ),
                   ],
+                ),
+                Divider(color: borderColor, height: 24),
+
+                // Enable Page Colors Toggle (Frosted Monochrome option)
+                ValueListenableBuilder<bool>(
+                  valueListenable: widget.apiService.pageColorsEnabledNotifier,
+                  builder: (context, pageColorsEnabled, _) {
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                        context.tr('config.page_colors',
+                                            'Enable Page Colors'),
+                                        style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: primaryTextColor)),
+                                  ),
+                                  _helpTip(
+                                    context.tr('config.page_colors_tip',
+                                        'Show red/blue alliance and status colors in Frosted Monochrome mode. Turn off for pure black & white.'),
+                                    secondaryTextColor,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Keep alliance and status colors visible in Frosted Monochrome mode.',
+                                style: TextStyle(
+                                    fontSize: 12, color: secondaryTextColor),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Switch(
+                          value: pageColorsEnabled,
+                          activeTrackColor:
+                              ObsidianUITheme.getPrimaryAccent(context),
+                          activeThumbColor: ObsidianUITheme.contrastOn(
+                              ObsidianUITheme.getPrimaryAccent(context)),
+                          onChanged: (val) async {
+                            await widget.apiService.setPageColorsEnabled(val);
+                          },
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                Divider(color: borderColor, height: 24),
+
+                // Next Match Reminder Toast Toggle
+                ValueListenableBuilder<bool>(
+                  valueListenable:
+                      widget.apiService.nextMatchToastEnabledNotifier,
+                  builder: (context, toastEnabled, _) {
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                        context.tr('config.next_match_toast',
+                                            'Next Match Reminder Toast'),
+                                        style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: primaryTextColor)),
+                                  ),
+                                  _helpTip(
+                                    context.tr('config.next_match_toast_tip',
+                                        'Shows a floating reminder with your next assigned match and a quick link to scout it. Hidden on scouting forms.'),
+                                    secondaryTextColor,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Show a floating pill for your next assigned match outside scouting forms.',
+                                style: TextStyle(
+                                    fontSize: 12, color: secondaryTextColor),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Switch(
+                          value: toastEnabled,
+                          activeTrackColor:
+                              ObsidianUITheme.getPrimaryAccent(context),
+                          activeThumbColor: ObsidianUITheme.contrastOn(
+                              ObsidianUITheme.getPrimaryAccent(context)),
+                          onChanged: (val) async {
+                            await widget.apiService
+                                .setNextMatchToastEnabled(val);
+                          },
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 Divider(color: borderColor, height: 24),
 

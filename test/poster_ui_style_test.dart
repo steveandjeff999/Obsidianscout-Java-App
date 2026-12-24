@@ -8,14 +8,17 @@ import 'package:obsidianscout_app/services/api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  tearDown(() => ObsidianTokens.uiStyle = ObsidianUiStyle.standard);
+  tearDown(() => ObsidianTokens.uiStyle = ObsidianUiStyle.frosted);
 
-  test('interface style uses the website storage keys and defaults to standard', () {
+  test('interface style uses the website storage keys and defaults to frosted', () {
     for (final style in ObsidianUiStyle.values) {
       expect(ObsidianUiStyle.fromStorage(style.storageKey), style);
     }
-    expect(ObsidianUiStyle.fromStorage(null), ObsidianUiStyle.standard);
-    expect(ObsidianUiStyle.fromStorage('nonsense'), ObsidianUiStyle.standard);
+    expect(ObsidianUiStyle.fromStorage(null), ObsidianUiStyle.frosted);
+    expect(ObsidianUiStyle.fromStorage('nonsense'), ObsidianUiStyle.frosted);
+    expect(ObsidianUiStyle.fromStorage('standard'), ObsidianUiStyle.standard);
+    expect(ObsidianUiStyle.frosted.isPoster, isFalse);
+    expect(ObsidianUiStyle.frosted.isFrosted, isTrue);
     expect(ObsidianUiStyle.posterSheet.storageKey, 'poster-sheet');
     expect(ObsidianUiStyle.posterSoda.storageKey, 'poster-soda');
     expect(ObsidianUiStyle.standard.isPoster, isFalse);
@@ -43,7 +46,7 @@ void main() {
     ObsidianTokens.uiStyle = ObsidianUiStyle.posterSoda;
     final theme = ObsidianUITheme.posterTheme;
     expect(theme.scaffoldBackgroundColor, ObsidianTokens.posterSoda.bg);
-    expect(theme.appBarTheme.backgroundColor, const Color(0xFF163F2A));
+    expect(theme.appBarTheme.backgroundColor, const Color(0xFF153C28));
     expect(ObsidianTokens.posterMastheadTitle, const Color(0xFFF5CF2E));
   });
 

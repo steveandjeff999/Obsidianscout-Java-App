@@ -5,7 +5,10 @@ import 'package:obsidianscout_app/theme/obsidian_tokens.dart';
 import 'package:obsidianscout_app/theme/obsidian_ui_theme.dart';
 
 void main() {
+  // These cover the standard (dark-grey & purple) style; frosted has its own tests below.
+  setUp(() => ObsidianTokens.uiStyle = ObsidianUiStyle.standard);
   tearDown(() {
+    ObsidianTokens.uiStyle = ObsidianUiStyle.frosted;
     ObsidianUITheme.setCustomTheme(null);
     ObsidianUITheme.setFont('default', '');
   });
@@ -144,5 +147,31 @@ void main() {
     light = ObsidianUITheme.lightTheme;
     expect(light.textTheme.bodyMedium!.fontFamily, ObsidianTokens.fontSans);
     expect(light.textTheme.headlineMedium!.fontFamily, ObsidianTokens.fontSans);
+  });
+
+  group('frosted (default style)', () {
+    setUp(() => ObsidianTokens.uiStyle = ObsidianUiStyle.frosted);
+
+    test('uses the frosted monochrome palettes', () {
+      expect(ObsidianUITheme.lightTheme.scaffoldBackgroundColor, ObsidianTokens.frostedLight.bg);
+      expect(ObsidianUITheme.darkTheme.scaffoldBackgroundColor, ObsidianTokens.frostedDark.bg);
+      expect(ObsidianUITheme.darkTheme.colorScheme.primary, ObsidianTokens.frostedDark.accent);
+    });
+
+    test('uses rounded frosted corners regardless of preset', () {
+      ObsidianUITheme.setCustomTheme(ThemePresetModel.fromJson({'name': 'Mine', 'btnRadius': '4px'}));
+      expect(ObsidianUITheme.containerRadius(dark: true), 18.0);
+      expect(ObsidianUITheme.smallRadius(dark: true), 12.0);
+      expect(ObsidianUITheme.controlRadius(dark: false), 999.0);
+      expect(ObsidianUITheme.pillRadius(dark: false), 999.0);
+    });
+
+    test('page colors off turns alliance and status colors monochrome', () {
+      final off = ObsidianTokens.frostedDark.withPageColors(enabled: false, dark: true);
+      expect(off.allianceRed, isNot(ObsidianTokens.frostedDark.allianceRed));
+      expect(off.success, isNot(ObsidianTokens.frostedDark.success));
+      final on = ObsidianTokens.frostedDark.withPageColors(enabled: true, dark: true);
+      expect(on.allianceRed, ObsidianTokens.frostedDark.allianceRed);
+    });
   });
 }

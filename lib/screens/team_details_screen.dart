@@ -13,6 +13,7 @@ import '../widgets/obsidian_image_preview_card.dart';
 import '../widgets/obsidian_chart_interactive_wrapper.dart';
 import '../widgets/team_season_section.dart';
 import '../widgets/team_sos_card.dart';
+import '../widgets/team_avatar.dart';
 import '../widgets/team_photos_comments.dart';
 import '../services/photo_values.dart';
 
@@ -471,15 +472,32 @@ class _TeamDetailsScreenState extends State<TeamDetailsScreen> with SingleTicker
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  team.nickname ?? team.name ?? 'Team ${team.teamNumber}',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: primaryColor,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    TeamAvatarBadge(
+                      apiService: widget.apiService,
+                      eventKey: widget.eventKey ??
+                          widget.apiService.currentSettings?.eventKey ??
+                          '',
+                      teamNumber: team.teamNumber,
+                      size: 24,
+                      borderRadius: 6,
+                      padding: const EdgeInsets.all(1),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        team.nickname ?? team.name ?? 'Team ${team.teamNumber}',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: primaryColor,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
                 Text(
                   [team.city, team.state, team.country].where((s) => s != null && s.isNotEmpty).cast<String>().join(', ').ifEmpty('Event: ${widget.eventKey ?? "Current"}'),

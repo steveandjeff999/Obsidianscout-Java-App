@@ -61,6 +61,10 @@ class ApiService {
       "obsidianscout_keep_screen_on_scouting";
   static const String keyReviewBeforeSubmit =
       "obsidianscout_review_before_submit";
+  static const String keyPageColorsEnabled =
+      "obsidianscout_enable_page_colors";
+  static const String keyNextMatchToastEnabled =
+      "obsidianscout_next_match_toast";
   static const String keyLocale = "obsidianscout_locale";
   static const String keyRequestTimeoutSeconds =
       "obsidianscout_request_timeout_seconds";
@@ -136,9 +140,13 @@ class ApiService {
   final ValueNotifier<AppSettingsModel?> settingsNotifier =
       ValueNotifier<AppSettingsModel?>(null);
 
-  /// Interface style: the standard UI or one of the vintage poster prints.
+  /// Interface style: frosted monochrome (default), standard (old), or a vintage poster print.
   final ValueNotifier<ObsidianUiStyle> uiStyleNotifier =
-      ValueNotifier<ObsidianUiStyle>(ObsidianUiStyle.standard);
+      ValueNotifier<ObsidianUiStyle>(ObsidianUiStyle.frosted);
+  final ValueNotifier<bool> pageColorsEnabledNotifier =
+      ValueNotifier<bool>(true);
+  final ValueNotifier<bool> nextMatchToastEnabledNotifier =
+      ValueNotifier<bool>(true);
   final ValueNotifier<ObsidianThemeMode> obsidianThemeModeNotifier =
       ValueNotifier<ObsidianThemeMode>(ObsidianThemeMode.defaultTheme);
   final ValueNotifier<ThemeMode> themeNotifier =
@@ -301,6 +309,8 @@ class ApiService {
   bool get desktopTabsEnabled => desktopTabsNotifier.value;
   bool get keepScreenOnWhileScouting => keepScreenOnWhileScoutingNotifier.value;
   bool get reviewBeforeSubmit => reviewBeforeSubmitNotifier.value;
+  bool get pageColorsEnabled => pageColorsEnabledNotifier.value;
+  bool get nextMatchToastEnabled => nextMatchToastEnabledNotifier.value;
   Locale get currentLocale => localeNotifier.value;
   int get requestTimeoutSeconds => _requestTimeoutSeconds;
   Duration get requestTimeout => Duration(seconds: _requestTimeoutSeconds);
@@ -320,6 +330,19 @@ class ApiService {
     uiStyleNotifier.value = style;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(keyUiStyle, style.storageKey);
+  }
+
+  Future<void> setPageColorsEnabled(bool enabled) async {
+    ObsidianUITheme.setPageColorsEnabled(enabled);
+    pageColorsEnabledNotifier.value = enabled;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(keyPageColorsEnabled, enabled);
+  }
+
+  Future<void> setNextMatchToastEnabled(bool enabled) async {
+    nextMatchToastEnabledNotifier.value = enabled;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(keyNextMatchToastEnabled, enabled);
   }
 
   Future<void> cycleThemeMode() =>
@@ -500,6 +523,13 @@ class ApiService {
     final uiStyle = ObsidianUiStyle.fromStorage(prefs.getString(keyUiStyle));
     ObsidianTokens.uiStyle = uiStyle;
     uiStyleNotifier.value = uiStyle;
+
+    final savedPageColors = prefs.getBool(keyPageColorsEnabled) ?? true;
+    ObsidianUITheme.setPageColorsEnabled(savedPageColors);
+    pageColorsEnabledNotifier.value = savedPageColors;
+
+    final savedNextMatchToast = prefs.getBool(keyNextMatchToastEnabled) ?? true;
+    nextMatchToastEnabledNotifier.value = savedNextMatchToast;
 
     final mode = ObsidianThemeMode.fromStorage(prefs.getString(keyThemeMode));
     obsidianThemeModeNotifier.value = mode;
@@ -4080,6 +4110,27 @@ class ApiService {
     return cachedList;
   }
 
+  /// Fetches official 40x40 FRC team avatars for [eventKey] from `/api/teams/avatars`.
+  Future<Map<String, String>?> fetchEventAvatars(String eventKey) async {
+    if (!_isOnline) return null;
+    final ek = eventKey.trim().toLowerCase();
+    if (ek.isEmpty) return null;
+    final uri = Uri.parse(
+        '$_currentServerUrl/api/teams/avatars?eventKey=${Uri.encodeQueryComponent(ek)}');
+    final response = await http.get(uri, headers: _headers);
+    if (response.statusCode != 200) return null;
+    final decoded = jsonDecode(response.body);
+    if (decoded is Map && decoded['avatars'] is Map) {
+      final rawMap = decoded['avatars'] as Map;
+      return {
+        for (final entry in rawMap.entries)
+          if (entry.value is String && (entry.value as String).isNotEmpty)
+            entry.key.toString(): entry.value as String,
+      };
+    }
+    return const {};
+  }
+
   /// The season's default canvas scouting form, if the site admins switched one on: `(year, layout)`.
   /// Teams whose match config has no `layout` of their own use it. Cached, so it works offline.
   Future<({int? year, Map<String, dynamic>? layout})> fetchSeasonCanvas() async {
@@ -5144,6 +5195,8 @@ class ApiService {
 
   // ── Outbox: submissions saved on this device until the server has them ──
 
+  static const Set<String> _outboxEditableKinds = {'match', 'pit', 'qual'};
+
   static const Map<String, String> _outboxEndpoints = {
     'match': '/api/scouting',
     'prescout_match': '/api/prescout/scouting',
@@ -5565,8 +5618,29 @@ class ApiService {
           await _store.removeFromOutbox(item.id);
           return _OutboxOutcome.dropped;
         }
-        response = await http.post(Uri.parse('$_currentServerUrl$endpoint'),
-            headers: _outboxHeaders(item), body: jsonEncode(_outboxPayload(item)));
+        final rawEditId = item.payload['entryId']?.toString();
+        // Only these kinds have a `PUT {endpoint}/{id}` route on the server; others always POST.
+        final editId = _outboxEditableKinds.contains(item.kind) ? rawEditId : null;
+        final payloadBody = jsonEncode(_outboxPayload(item));
+        final headers = _outboxHeaders(item);
+        if (editId != null && editId.isNotEmpty) {
+          // An edit of the scout's own entry replaces it via PUT; if that entry is gone, add it via POST.
+          final putResp = await http.put(
+              Uri.parse('$_currentServerUrl$endpoint/${Uri.encodeComponent(editId)}'),
+              headers: headers,
+              body: payloadBody);
+          if (putResp.statusCode == 404) {
+            final fallbackPayload = Map<String, dynamic>.from(_outboxPayload(item))
+              ..remove('entryId');
+            response = await http.post(Uri.parse('$_currentServerUrl$endpoint'),
+                headers: headers, body: jsonEncode(fallbackPayload));
+          } else {
+            response = putResp;
+          }
+        } else {
+          response = await http.post(Uri.parse('$_currentServerUrl$endpoint'),
+              headers: headers, body: payloadBody);
+        }
       }
 
       if (response.statusCode >= 200 && response.statusCode < 300) {

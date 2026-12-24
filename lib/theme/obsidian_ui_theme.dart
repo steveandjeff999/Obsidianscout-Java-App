@@ -58,6 +58,10 @@ class ObsidianUITheme {
     ObsidianTokens.showColorblindPatterns = showPatterns;
   }
 
+  static void setPageColorsEnabled(bool enabled) {
+    ObsidianTokens.pageColorsEnabled = enabled;
+  }
+
   static bool _isDefaultPreset(ThemePresetModel t) => t.name == 'Default' || t.name.isEmpty;
 
   static const Set<String> _defaultDarkAccent = {'', '3ccfc0', '7065a2'};
@@ -126,8 +130,9 @@ class ObsidianUITheme {
 
   static bool get isCustomThemeActiveAndNonDefault => activeCustomTheme != null;
 
-  static ObsidianTokens get _activeDarkBase =>
-      _useDefaultDarkPalette ? ObsidianTokens.defaultDark : ObsidianTokens.dark;
+  static ObsidianTokens get _activeDarkBase => ObsidianTokens.isFrosted
+      ? ObsidianTokens.frostedDark
+      : (_useDefaultDarkPalette ? ObsidianTokens.defaultDark : ObsidianTokens.dark);
 
   static Color? _pickResolvedColor(
     ThemePresetModel? custom,
@@ -183,6 +188,7 @@ class ObsidianUITheme {
 
   /// Button / control radius.
   static double controlRadius({required bool dark}) {
+    if (ObsidianTokens.isFrosted) return 999.0;
     final r = _presetRadius(dark: dark);
     if (r == null) return ObsidianTokens.radiusSm;
     return parseRadius(r, fallback: ObsidianTokens.radiusSm);
@@ -190,6 +196,7 @@ class ObsidianUITheme {
 
   /// Card / dialog / sheet radius.
   static double containerRadius({required bool dark}) {
+    if (ObsidianTokens.isFrosted) return 18.0;
     final r = _presetRadius(dark: dark);
     if (r == null) return ObsidianTokens.radius;
     final v = parseRadius(r, fallback: ObsidianTokens.radius);
@@ -198,6 +205,7 @@ class ObsidianUITheme {
 
   /// Input / small-control radius.
   static double smallRadius({required bool dark}) {
+    if (ObsidianTokens.isFrosted) return 12.0;
     final r = _presetRadius(dark: dark);
     if (r == null) return ObsidianTokens.radiusSm;
     return (containerRadius(dark: dark) * 0.6).roundToDouble();
@@ -205,6 +213,7 @@ class ObsidianUITheme {
 
   /// Chip / badge radius.
   static double pillRadius({required bool dark}) {
+    if (ObsidianTokens.isFrosted) return 999.0;
     final r = _presetRadius(dark: dark);
     if (r != null && parseRadius(r, fallback: 0) >= 999) return 999.0;
     return ObsidianTokens.radiusPill;
@@ -342,11 +351,14 @@ class ObsidianUITheme {
   static ThemeData _buildTheme(Brightness brightness, {bool useDefaultDark = false}) {
     final dark = brightness == Brightness.dark;
     final poster = ObsidianTokens.isPoster && (dark == ObsidianTokens.isPosterDark);
+    final frosted = ObsidianTokens.isFrosted;
     final base = poster
         ? ObsidianTokens.activePosterTokens
-        : dark
-            ? (useDefaultDark ? ObsidianTokens.defaultDark : ObsidianTokens.dark)
-            : ObsidianTokens.light;
+        : frosted
+            ? (dark ? ObsidianTokens.frostedDark : ObsidianTokens.frostedLight)
+            : dark
+                ? (useDefaultDark ? ObsidianTokens.defaultDark : ObsidianTokens.dark)
+                : ObsidianTokens.light;
     final custom = activeCustomTheme;
 
     final effectiveAccent = _pickResolvedColor(
@@ -407,6 +419,9 @@ class ObsidianUITheme {
       borderSubtle: customizedDarkSurfaces
           ? Color.alphaBlend(Colors.white.withValues(alpha: 0.05), rawSurface)
           : base.borderSubtle,
+    ).withPageColors(
+      enabled: ObsidianTokens.pageColorsEnabled,
+      dark: dark,
     ).withAccessibility(
       profile: ObsidianTokens.colorVisionProfile,
       safeAlliances: ObsidianTokens.safeAllianceColors,
