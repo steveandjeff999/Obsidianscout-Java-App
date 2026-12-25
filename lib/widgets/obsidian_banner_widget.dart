@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../theme/obsidian_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
 import '../theme/obsidian_ui_theme.dart';
 import 'sanitized_banner_text.dart';
@@ -24,7 +25,11 @@ class ObsidianBannerWidget extends StatefulWidget {
 
 class _ObsidianBannerWidgetState extends State<ObsidianBannerWidget> {
   List<Map<String, dynamic>> _banners = [];
+  /// Ids of closed announcements, saved on the device so they stay closed after a restart.
+  static const String _dismissedKey = 'obsidianscout.dismissedBanners';
+  static const int _maxDismissed = 200;
   final Set<String> _dismissedIds = {};
+  bool _dismissedLoaded = false;
   final Set<String> _expandedIds = {};
   bool _isLoading = true;
   StreamSubscription<bool>? _onlineSub;
@@ -54,10 +59,42 @@ class _ObsidianBannerWidgetState extends State<ObsidianBannerWidget> {
     super.dispose();
   }
 
+  /// Built-in warnings reuse one id each time the problem happens, so closing one only lasts until the app restarts.
+  static bool _isBuiltIn(String id) => id.startsWith('sys-') || id.startsWith('system-');
+
+  Future<void> _loadDismissed() async {
+    if (_dismissedLoaded) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _dismissedIds.addAll((prefs.getStringList(_dismissedKey) ?? const []).where((id) => !_isBuiltIn(id)));
+      _dismissedLoaded = true;
+    } catch (e) {
+      debugPrint('[Banners] Could not load dismissed banners: $e');
+    }
+  }
+
+  Future<void> _dismiss(String id) async {
+    setState(() => _dismissedIds.add(id));
+    if (id.isEmpty || _isBuiltIn(id)) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = [...?prefs.getStringList(_dismissedKey)]
+        ..remove(id)
+        ..add(id);
+      // Oldest first, so the list can't grow forever.
+      if (saved.length > _maxDismissed) saved.removeRange(0, saved.length - _maxDismissed);
+      await prefs.setStringList(_dismissedKey, saved);
+    } catch (e) {
+      debugPrint('[Banners] Could not save dismissed banner: $e');
+    }
+  }
+
   Future<void> _loadBanners() async {
     if (_isFetching) return;
     _isFetching = true;
     try {
+      // Before the first banners show, so closed ones don't flash up on launch.
+      await _loadDismissed();
       final banners = List<Map<String, dynamic>>.of(await widget.apiService.fetchBanners());
 
       // App/server API mismatch: a warning only, the app keeps working.
@@ -119,7 +156,9 @@ class _ObsidianBannerWidgetState extends State<ObsidianBannerWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final visibleBanners = _banners.where((b) => !_dismissedIds.contains(b['id'])).toList();
+    final visibleBanners = _banners
+        .where((b) => b['isDismissible'] != true || !_dismissedIds.contains(b['id']?.toString() ?? ''))
+        .toList();
 
     if (_isLoading || visibleBanners.isEmpty) {
       return const SizedBox.shrink();
@@ -263,11 +302,7 @@ class _ObsidianBannerWidgetState extends State<ObsidianBannerWidget> {
                     icon: Icon(Icons.close_rounded, color: ObsidianUITheme.getSecondaryTextColor(context), size: 18.0),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
-                    onPressed: () {
-                      setState(() {
-                        _dismissedIds.add(id);
-                      });
-                    },
+                    onPressed: () => _dismiss(id),
                   ),
               ],
             ),

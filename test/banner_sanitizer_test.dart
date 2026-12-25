@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obsidianscout_app/services/api_service.dart';
 import 'package:obsidianscout_app/widgets/obsidian_banner_widget.dart';
 import 'package:obsidianscout_app/widgets/sanitized_banner_text.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockApiService extends ApiService {
   List<Map<String, dynamic>> banners = [];
@@ -13,6 +14,7 @@ class _MockApiService extends ApiService {
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('SanitizedBannerText XSS and Formatting Tests', () {

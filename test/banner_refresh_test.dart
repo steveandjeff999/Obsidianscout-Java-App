@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obsidianscout_app/services/api_service.dart';
 import 'package:obsidianscout_app/widgets/obsidian_banner_widget.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockBannerApiService extends ApiService {
   List<Map<String, dynamic>> mockBanners = [];
@@ -28,6 +29,7 @@ class _MockBannerApiService extends ApiService {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('ObsidianBannerWidget updates banners periodically every 10 seconds and eliminates stale banners', (tester) async {
     final mockApi = _MockBannerApiService();
@@ -87,6 +89,65 @@ void main() {
     expect(find.text('Fresh Updated Banner'), findsNothing);
 
     // Cleanup widget tree to trigger dispose
+    await tester.pumpWidget(const SizedBox.shrink());
+    mockApi.dispose();
+  });
+
+  testWidgets('a closed banner stays closed after a restart', (tester) async {
+    final mockApi = _MockBannerApiService();
+    mockApi.mockBanners = [
+      {'id': 'lunch-1', 'message': 'Lunch is ready!', 'bannerType': 'info', 'isDismissible': true},
+      {'id': 'other', 'message': 'Pits close at 6', 'bannerType': 'info', 'isDismissible': true},
+    ];
+    Widget app() => MaterialApp(home: Scaffold(body: ObsidianBannerWidget(apiService: mockApi)));
+
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.close_rounded).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Lunch is ready!'), findsNothing);
+    expect(find.text('Pits close at 6'), findsOneWidget);
+
+    // New widget state and a fresh read of the saved preferences, as on a new launch.
+    await tester.pumpWidget(const SizedBox.shrink());
+    final saved = (await SharedPreferences.getInstance()).getStringList('obsidianscout.dismissedBanners');
+    expect(saved, ['lunch-1']);
+    SharedPreferences.setMockInitialValues({'obsidianscout.dismissedBanners': saved!});
+    // A new announcement with the same text is a different banner and still shows.
+    mockApi.mockBanners.add(
+      {'id': 'lunch-2', 'message': 'Lunch is ready!', 'bannerType': 'info', 'isDismissible': true},
+    );
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.text('Lunch is ready!'), findsOneWidget);
+    expect(find.text('Pits close at 6'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    mockApi.dispose();
+  });
+
+  testWidgets('a closed built-in warning comes back after a restart', (tester) async {
+    final mockApi = _MockBannerApiService();
+    mockApi.mockBanners = [
+      {'id': 'sys-no-event-key', 'message': 'No Event Key', 'bannerType': 'warning', 'isDismissible': true},
+    ];
+    Widget app() => MaterialApp(home: Scaffold(body: ObsidianBannerWidget(apiService: mockApi)));
+
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('No Event Key'), findsNothing);
+    // Still closed after the next refresh.
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump();
+    expect(find.text('No Event Key'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.text('No Event Key'), findsOneWidget);
+
     await tester.pumpWidget(const SizedBox.shrink());
     mockApi.dispose();
   });

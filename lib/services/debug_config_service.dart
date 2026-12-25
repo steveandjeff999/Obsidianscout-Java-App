@@ -60,6 +60,7 @@ class DebugConfigService {
     'obsidianscout:outbox',
     'obsidianscout:scanned_qr_entries',
     'obsidianscout:ble_trust_v1',
+    'obsidianscout.dismissedBanners',
     backupKey,
   };
   static const List<String> _notSettingsPrefixes = ['obsidianscout:team_avatars:'];
