@@ -6,6 +6,8 @@
 	<string>ObsidianScout uses Bluetooth to send scouting entries between nearby devices.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>ObsidianScout uses Bluetooth to send scouting entries between nearby devices.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>ObsidianScout uses the microphone to fill in the scouting form while you speak, when you turn on voice scouting.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>ObsidianScout needs camera access to scan scouting QR codes.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

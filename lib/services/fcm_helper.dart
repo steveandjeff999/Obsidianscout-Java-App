@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'api_service.dart';
 import 'home_widget_service.dart';
 import 'watch_scout_bridge.dart';
+import '../models/agent_models.dart' show AgentPushTarget, agentPushTarget;
 import '../models/slack_models.dart';
 import '../widgets/slack_banner_overlay.dart';
 
@@ -36,7 +37,8 @@ class FcmHelper {
     return false;
   }
 
-  static Future<void> initializeDynamicFcm(ApiService apiService, Function(String groupName) onNavigateToChat) async {
+  static Future<void> initializeDynamicFcm(ApiService apiService, Function(String groupName) onNavigateToChat,
+      {void Function(AgentPushTarget target)? onOpenAgent}) async {
     // FCM is supported on Android, iOS, macOS, and Web.
     // Windows and Linux desktop use WebSocket notification service.
     if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.linux)) {
@@ -143,7 +145,7 @@ class FcmHelper {
       // Fetch and register FCM token. On iOS / macOS getToken() throws until APNs has handed over its token.
       if (_isApple && !await _waitForApnsToken()) {
         debugPrint('[FCM] No APNs token; check the Push Notifications capability and the APNs key in Firebase.');
-        await setupNotificationListeners(onNavigateToChat);
+        await setupNotificationListeners(onNavigateToChat, onOpenAgent: onOpenAgent);
         return;
       }
       currentFcmToken = await FirebaseMessaging.instance.getToken();
@@ -161,13 +163,14 @@ class FcmHelper {
       });
 
       // Set up notification tap listeners immediately
-      await setupNotificationListeners(onNavigateToChat);
+      await setupNotificationListeners(onNavigateToChat, onOpenAgent: onOpenAgent);
     } catch (e) {
       debugPrint('[FCM] Dynamic bootstrap failed: $e');
     }
   }
 
-  static Future<void> setupNotificationListeners(Function(String groupName) onNavigateToChat) async {
+  static Future<void> setupNotificationListeners(Function(String groupName) onNavigateToChat,
+      {void Function(AgentPushTarget target)? onOpenAgent}) async {
     if (!_isFirebaseInitialized) return;
     try {
       // Handle background notification tap
@@ -179,6 +182,11 @@ class FcmHelper {
         }
         if (message.data['type'] == 'slack') {
           SlackBannerOverlay.open(_slackBannerFrom(message));
+          return;
+        }
+        final agent = agentPushTarget(message.data);
+        if (agent != null) {
+          onOpenAgent?.call(agent);
           return;
         }
         final groupName = message.data['groupName'] as String? ?? 'general';
@@ -193,6 +201,8 @@ class FcmHelper {
         UserExportService.queuePending({...initialMessage.data, 'opened': true});
       } else if (initialMessage != null && initialMessage.data['type'] == 'slack') {
         SlackBannerOverlay.open(_slackBannerFrom(initialMessage));
+      } else if (initialMessage != null && agentPushTarget(initialMessage.data) != null) {
+        onOpenAgent?.call(agentPushTarget(initialMessage.data)!);
       } else if (initialMessage != null) {
         final groupName = initialMessage.data['groupName'] as String? ?? 'general';
         debugPrint('[FCM] Terminated app launched from notification: group=$groupName');

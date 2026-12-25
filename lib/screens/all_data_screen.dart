@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../services/voice_scout.dart' show voiceLogRows;
+import '../widgets/agent/voice_scout_bar.dart' show VoiceLogTile;
 import '../widgets/obsidian_page_header.dart';
 import '../theme/obsidian_tokens.dart';
 import '../models/config_models.dart';
@@ -1342,7 +1344,7 @@ class _AllDataScreenState extends State<AllDataScreen> with LiveRefresh<AllDataS
                             ),
                           )
                         else
-                          ...entry.data.entries.map((item) {
+                          ...entry.data.entries.where((e) => e.key != 'voiceLog').map((item) {
                             final fieldKey = item.key;
                             final fieldVal = item.value;
 
@@ -1398,6 +1400,7 @@ class _AllDataScreenState extends State<AllDataScreen> with LiveRefresh<AllDataS
                               ),
                             );
                           }),
+                        if (voiceLogRows(entry.data) case final rows when rows.isNotEmpty) VoiceLogTile(rows: rows),
                       ],
                     ),
                   ),

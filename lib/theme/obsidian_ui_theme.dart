@@ -62,8 +62,6 @@ class ObsidianUITheme {
     ObsidianTokens.pageColorsEnabled = enabled;
   }
 
-  static bool _isDefaultPreset(ThemePresetModel t) => t.name == 'Default' || t.name.isEmpty;
-
   static const Set<String> _defaultDarkAccent = {'', '3ccfc0', '7065a2'};
   static const Set<String> _defaultDarkAccent2 = {'', 'f2a353', '968cc9'};
   static const Set<String> _defaultDarkAccent3 = {'', '6aa2ff', 'b4acdc'};
@@ -98,23 +96,24 @@ class ObsidianUITheme {
     return yiq >= 165.0 ? const Color(0xFF09090B) : Colors.white;
   }
 
-  /// True when the Default preset carries only untouched per-field defaults.
+  /// True when the preset carries only untouched per-field defaults.
   static bool _isExplicitDefault(ThemePresetModel t) {
-    if (!_isDefaultPreset(t)) return false;
-    return _resolveField(t.darkBg, true, _defaultDarkBg) == null &&
-        _resolveField(t.lightBg, true, _defaultLightBg) == null &&
-        _resolveField(t.darkCard, true, _defaultDarkCard) == null &&
-        _resolveField(t.lightCard, true, _defaultLightCard) == null &&
-        _resolveField(t.darkAccent, true, _defaultDarkAccent) == null &&
-        _resolveField(t.lightAccent, true, _defaultLightAccent) == null &&
-        _resolveField(t.darkAccent2, true, _defaultDarkAccent2) == null &&
-        _resolveField(t.lightAccent2, true, _defaultLightAccent2) == null &&
-        _resolveField(t.darkAccent3, true, _defaultDarkAccent3) == null &&
-        _resolveField(t.lightAccent3, true, _defaultLightAccent3) == null &&
-        _resolveField(t.darkInk, true, _defaultDarkInk) == null &&
-        _resolveField(t.lightInk, true, _defaultLightInk) == null &&
-        _resolveField(t.darkMuted, true, _defaultDarkMuted) == null &&
-        _resolveField(t.lightMuted, true, _defaultLightMuted) == null;
+    if (t.name.isNotEmpty && t.name != 'Default') return false;
+    final legacy = t.hasLegacyDefaults;
+    return _resolveField(t.darkBg, legacy, _defaultDarkBg) == null &&
+        _resolveField(t.lightBg, legacy, _defaultLightBg) == null &&
+        _resolveField(t.darkCard, legacy, _defaultDarkCard) == null &&
+        _resolveField(t.lightCard, legacy, _defaultLightCard) == null &&
+        _resolveField(t.darkAccent, legacy, _defaultDarkAccent) == null &&
+        _resolveField(t.lightAccent, legacy, _defaultLightAccent) == null &&
+        _resolveField(t.darkAccent2, legacy, _defaultDarkAccent2) == null &&
+        _resolveField(t.lightAccent2, legacy, _defaultLightAccent2) == null &&
+        _resolveField(t.darkAccent3, legacy, _defaultDarkAccent3) == null &&
+        _resolveField(t.lightAccent3, legacy, _defaultLightAccent3) == null &&
+        _resolveField(t.darkInk, legacy, _defaultDarkInk) == null &&
+        _resolveField(t.lightInk, legacy, _defaultLightInk) == null &&
+        _resolveField(t.darkMuted, legacy, _defaultDarkMuted) == null &&
+        _resolveField(t.lightMuted, legacy, _defaultLightMuted) == null;
   }
 
   /// The active preset if it has at least one customized color, or null when untouched.
@@ -140,7 +139,7 @@ class ObsidianUITheme {
     Set<String> defaults,
   ) {
     if (custom == null) return null;
-    final resolved = _resolveField(rawValue, _isDefaultPreset(custom), defaults);
+    final resolved = _resolveField(rawValue, custom.hasLegacyDefaults, defaults);
     return resolved != null ? parseHex(resolved) : null;
   }
 
@@ -182,7 +181,7 @@ class ObsidianUITheme {
         ? (t.darkRadius.isNotEmpty ? t.darkRadius : t.btnRadius)
         : (t.lightRadius.isNotEmpty ? t.lightRadius : t.btnRadius);
     if (r.trim().isEmpty) return null;
-    if (_isDefaultPreset(t) && parseRadius(r, fallback: 0) >= 999) return null;
+    if (t.hasLegacyDefaults && parseRadius(r, fallback: 0) >= 999) return null;
     return r;
   }
 
@@ -1011,7 +1010,7 @@ class ObsidianUITheme {
     if (custom != null) {
       final bgStr = _resolveField(
         dark ? custom.darkBg : custom.lightBg,
-        _isDefaultPreset(custom),
+        custom.hasLegacyDefaults,
         dark ? _defaultDarkBg : _defaultLightBg,
       );
       if (bgStr != null) {

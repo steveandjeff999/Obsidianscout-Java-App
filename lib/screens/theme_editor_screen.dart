@@ -55,17 +55,69 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
     'bg': {'', 'f6f1e8', 'f5f4f0'},
   };
 
-  String _displayColorForForm(
-    String value,
-    bool isDefaultPreset,
-    Set<String> legacySet,
-    String fallback,
-  ) {
+  /// What the interface style in use looks like with no custom theme. A field left at its default is saved as '',
+  /// so it follows whichever style is on.
+  static Map<String, String> _defaultsFor({required bool isDark}) {
+    final standard = ObsidianTokens.uiStyle == ObsidianUiStyle.standard;
+    final t = standard
+        ? (isDark ? ObsidianTokens.defaultDark : ObsidianTokens.light)
+        : (isDark ? ObsidianTokens.frostedDark : ObsidianTokens.frostedLight);
+    String hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+    return {
+      'accent': hex(t.accent),
+      'accent2': hex(t.accent2),
+      'accent3': hex(t.accent3),
+      'ink': hex(t.ink),
+      'muted': hex(t.muted),
+      'card': hex(t.surface),
+      'bg': hex(t.bg),
+      'radius': standard ? '4px' : '10px',
+    };
+  }
+
+  /// The selected preset's saved values ('' for a default) and what the form showed for them. A field still showing
+  /// the same thing is saved back as it was, so a default never turns into a fixed colour.
+  Map<String, String> _storedFields = {};
+  Map<String, String> _shownFields = {};
+
+  static String _storedColor(String value, bool legacy, Set<String> legacySet) {
     final trimmed = value.trim();
-    if (trimmed.isEmpty) return fallback;
-    final normalized = trimmed.replaceAll('#', '').toLowerCase();
-    if (isDefaultPreset && legacySet.contains(normalized)) return fallback;
-    return trimmed;
+    return legacy && legacySet.contains(trimmed.replaceAll('#', '').toLowerCase()) ? '' : trimmed;
+  }
+
+  static String _storedRadius(String value, String btnRadius, bool legacy) {
+    final r = (value.isNotEmpty ? value : btnRadius).trim();
+    final pill = (int.tryParse(r.replaceAll('px', '')) ?? 0) >= 999;
+    return legacy && (r == '4px' || pill) ? '' : r;
+  }
+
+  Map<String, String> _formFields() => {
+        'lightAccent': _lightAccentCtrl.text.trim(),
+        'lightAccent2': _lightAccent2Ctrl.text.trim(),
+        'lightAccent3': _lightAccent3Ctrl.text.trim(),
+        'lightInk': _lightInkCtrl.text.trim(),
+        'lightMuted': _lightMutedCtrl.text.trim(),
+        'lightCard': _lightCardCtrl.text.trim(),
+        'lightBg': _bgValueFor(isDark: false).trim(),
+        'lightRadius': _lightRadius,
+        'darkAccent': _darkAccentCtrl.text.trim(),
+        'darkAccent2': _darkAccent2Ctrl.text.trim(),
+        'darkAccent3': _darkAccent3Ctrl.text.trim(),
+        'darkInk': _darkInkCtrl.text.trim(),
+        'darkMuted': _darkMutedCtrl.text.trim(),
+        'darkCard': _darkCardCtrl.text.trim(),
+        'darkBg': _bgValueFor(isDark: true).trim(),
+        'darkRadius': _darkRadius,
+      };
+
+  /// [preset] with the form's edits applied.
+  ThemePresetModel _withFormFields(ThemePresetModel preset) {
+    final form = _formFields();
+    return ThemePresetModel.fromJson({
+      'name': preset.name,
+      for (final e in form.entries) e.key: e.value == _shownFields[e.key] ? _storedFields[e.key] : e.value,
+      'btnRadius': '',
+    });
   }
 
   // Active form state for selected preset
@@ -155,7 +207,7 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
       _activeThemeName = settings.activeThemeName;
 
       if (_themes.isEmpty) {
-        final legacyTheme = settings.theme ?? const ThemePresetModel();
+        final legacyTheme = settings.theme ?? const ThemePresetModel.blank();
         _themes.add(legacyTheme.copyWith(name: 'Default'));
         _activeThemeName = 'Default';
       }
@@ -163,7 +215,7 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
       _selectedPresetIndex = _themes.indexWhere((t) => t.name == _activeThemeName);
       if (_selectedPresetIndex == -1) _selectedPresetIndex = 0;
     } else {
-      _themes = [const ThemePresetModel(name: 'Default')];
+      _themes = [const ThemePresetModel.blank()];
       _activeThemeName = 'Default';
       _selectedPresetIndex = 0;
     }
@@ -190,54 +242,53 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
   String _snapshot() {
     final themes = List<ThemePresetModel>.from(_themes);
     if (_selectedPresetIndex >= 0 && _selectedPresetIndex < themes.length) {
-      themes[_selectedPresetIndex] = themes[_selectedPresetIndex].copyWith(
-        lightAccent: _lightAccentCtrl.text.trim(),
-        lightAccent2: _lightAccent2Ctrl.text.trim(),
-        lightAccent3: _lightAccent3Ctrl.text.trim(),
-        lightInk: _lightInkCtrl.text.trim(),
-        lightMuted: _lightMutedCtrl.text.trim(),
-        lightCard: _lightCardCtrl.text.trim(),
-        lightBg: _bgValueFor(isDark: false).trim(),
-        lightRadius: _lightRadius,
-        darkAccent: _darkAccentCtrl.text.trim(),
-        darkAccent2: _darkAccent2Ctrl.text.trim(),
-        darkAccent3: _darkAccent3Ctrl.text.trim(),
-        darkInk: _darkInkCtrl.text.trim(),
-        darkMuted: _darkMutedCtrl.text.trim(),
-        darkCard: _darkCardCtrl.text.trim(),
-        darkBg: _bgValueFor(isDark: true).trim(),
-        darkRadius: _darkRadius,
-        btnRadius: _darkRadius,
-      );
+      themes[_selectedPresetIndex] = _withFormFields(themes[_selectedPresetIndex]);
     }
     return jsonEncode({'active': _activeThemeName, 'themes': themes.map((t) => t.toJson()).toList()});
   }
 
   void _populateFormFromPreset(ThemePresetModel preset) {
-    final isDefaultPreset = preset.name.isEmpty || preset.name == 'Default';
-    _lightAccentCtrl.text = _displayColorForForm(preset.lightAccent, isDefaultPreset, _legacyDefaultLight['accent']!, '#5b4ec7');
-    _lightAccent2Ctrl.text = _displayColorForForm(preset.lightAccent2, isDefaultPreset, _legacyDefaultLight['accent2']!, '#7065a2');
-    _lightAccent3Ctrl.text = _displayColorForForm(preset.lightAccent3, isDefaultPreset, _legacyDefaultLight['accent3']!, '#7d71dc');
-    _lightInkCtrl.text = _displayColorForForm(preset.lightInk, isDefaultPreset, _legacyDefaultLight['ink']!, '#1b1a17');
-    _lightMutedCtrl.text = _displayColorForForm(preset.lightMuted, isDefaultPreset, _legacyDefaultLight['muted']!, '#6e6b64');
-    _lightCardCtrl.text = _displayColorForForm(preset.lightCard, isDefaultPreset, _legacyDefaultLight['card']!, '#ffffff');
-    _lightRadius = preset.lightRadius.isNotEmpty ? preset.lightRadius : (preset.btnRadius.isNotEmpty ? preset.btnRadius : '4px');
-    _parseAndPopulateBg(
-      isDark: false,
-      bgValue: _displayColorForForm(preset.lightBg, isDefaultPreset, _legacyDefaultLight['bg']!, '#f5f4f0'),
-    );
+    final legacy = preset.hasLegacyDefaults;
+    final lightDefaults = _defaultsFor(isDark: false);
+    final darkDefaults = _defaultsFor(isDark: true);
+    _storedFields = {
+      'lightAccent': _storedColor(preset.lightAccent, legacy, _legacyDefaultLight['accent']!),
+      'lightAccent2': _storedColor(preset.lightAccent2, legacy, _legacyDefaultLight['accent2']!),
+      'lightAccent3': _storedColor(preset.lightAccent3, legacy, _legacyDefaultLight['accent3']!),
+      'lightInk': _storedColor(preset.lightInk, legacy, _legacyDefaultLight['ink']!),
+      'lightMuted': _storedColor(preset.lightMuted, legacy, _legacyDefaultLight['muted']!),
+      'lightCard': _storedColor(preset.lightCard, legacy, _legacyDefaultLight['card']!),
+      'lightBg': _storedColor(preset.lightBg, legacy, _legacyDefaultLight['bg']!),
+      'lightRadius': _storedRadius(preset.lightRadius, preset.btnRadius, legacy),
+      'darkAccent': _storedColor(preset.darkAccent, legacy, _legacyDefaultDark['accent']!),
+      'darkAccent2': _storedColor(preset.darkAccent2, legacy, _legacyDefaultDark['accent2']!),
+      'darkAccent3': _storedColor(preset.darkAccent3, legacy, _legacyDefaultDark['accent3']!),
+      'darkInk': _storedColor(preset.darkInk, legacy, _legacyDefaultDark['ink']!),
+      'darkMuted': _storedColor(preset.darkMuted, legacy, _legacyDefaultDark['muted']!),
+      'darkCard': _storedColor(preset.darkCard, legacy, _legacyDefaultDark['card']!),
+      'darkBg': _storedColor(preset.darkBg, legacy, _legacyDefaultDark['bg']!),
+      'darkRadius': _storedRadius(preset.darkRadius, preset.btnRadius, legacy),
+    };
+    String shown(String key, String fallback) => _storedFields[key]!.isEmpty ? fallback : _storedFields[key]!;
 
-    _darkAccentCtrl.text = _displayColorForForm(preset.darkAccent, isDefaultPreset, _legacyDefaultDark['accent']!, '#7065a2');
-    _darkAccent2Ctrl.text = _displayColorForForm(preset.darkAccent2, isDefaultPreset, _legacyDefaultDark['accent2']!, '#968cc9');
-    _darkAccent3Ctrl.text = _displayColorForForm(preset.darkAccent3, isDefaultPreset, _legacyDefaultDark['accent3']!, '#b4acdc');
-    _darkInkCtrl.text = _displayColorForForm(preset.darkInk, isDefaultPreset, _legacyDefaultDark['ink']!, '#f2f1f6');
-    _darkMutedCtrl.text = _displayColorForForm(preset.darkMuted, isDefaultPreset, _legacyDefaultDark['muted']!, '#b5b3c2');
-    _darkCardCtrl.text = _displayColorForForm(preset.darkCard, isDefaultPreset, _legacyDefaultDark['card']!, '#2b2c32');
-    _darkRadius = preset.darkRadius.isNotEmpty ? preset.darkRadius : (preset.btnRadius.isNotEmpty ? preset.btnRadius : '4px');
-    _parseAndPopulateBg(
-      isDark: true,
-      bgValue: _displayColorForForm(preset.darkBg, isDefaultPreset, _legacyDefaultDark['bg']!, '#222327'),
-    );
+    _lightAccentCtrl.text = shown('lightAccent', lightDefaults['accent']!);
+    _lightAccent2Ctrl.text = shown('lightAccent2', lightDefaults['accent2']!);
+    _lightAccent3Ctrl.text = shown('lightAccent3', lightDefaults['accent3']!);
+    _lightInkCtrl.text = shown('lightInk', lightDefaults['ink']!);
+    _lightMutedCtrl.text = shown('lightMuted', lightDefaults['muted']!);
+    _lightCardCtrl.text = shown('lightCard', lightDefaults['card']!);
+    _lightRadius = shown('lightRadius', lightDefaults['radius']!);
+    _parseAndPopulateBg(isDark: false, bgValue: shown('lightBg', lightDefaults['bg']!));
+
+    _darkAccentCtrl.text = shown('darkAccent', darkDefaults['accent']!);
+    _darkAccent2Ctrl.text = shown('darkAccent2', darkDefaults['accent2']!);
+    _darkAccent3Ctrl.text = shown('darkAccent3', darkDefaults['accent3']!);
+    _darkInkCtrl.text = shown('darkInk', darkDefaults['ink']!);
+    _darkMutedCtrl.text = shown('darkMuted', darkDefaults['muted']!);
+    _darkCardCtrl.text = shown('darkCard', darkDefaults['card']!);
+    _darkRadius = shown('darkRadius', darkDefaults['radius']!);
+    _parseAndPopulateBg(isDark: true, bgValue: shown('darkBg', darkDefaults['bg']!));
+    _shownFields = _formFields();
   }
 
   void _parseAndPopulateBg({required bool isDark, required String bgValue}) {
@@ -294,25 +345,7 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
     _generateBgValue(isDark: false);
     _generateBgValue(isDark: true);
 
-    _themes[_selectedPresetIndex] = _themes[_selectedPresetIndex].copyWith(
-      lightAccent: _lightAccentCtrl.text.trim(),
-      lightAccent2: _lightAccent2Ctrl.text.trim(),
-      lightAccent3: _lightAccent3Ctrl.text.trim(),
-      lightInk: _lightInkCtrl.text.trim(),
-      lightMuted: _lightMutedCtrl.text.trim(),
-      lightCard: _lightCardCtrl.text.trim(),
-      lightBg: _lightBgCtrl.text.trim(),
-      lightRadius: _lightRadius,
-      darkAccent: _darkAccentCtrl.text.trim(),
-      darkAccent2: _darkAccent2Ctrl.text.trim(),
-      darkAccent3: _darkAccent3Ctrl.text.trim(),
-      darkInk: _darkInkCtrl.text.trim(),
-      darkMuted: _darkMutedCtrl.text.trim(),
-      darkCard: _darkCardCtrl.text.trim(),
-      darkBg: _darkBgCtrl.text.trim(),
-      darkRadius: _darkRadius,
-      btnRadius: _darkRadius,
-    );
+    _themes[_selectedPresetIndex] = _withFormFields(_themes[_selectedPresetIndex]);
   }
 
   Future<void> _handleSaveAll() async {
@@ -523,29 +556,7 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
   }
 
   void _handleResetPreset() {
-    setState(() {
-      _lightAccentCtrl.text = '#5b4ec7';
-      _lightAccent2Ctrl.text = '#7065a2';
-      _lightAccent3Ctrl.text = '#7d71dc';
-      _lightInkCtrl.text = '#1b1a17';
-      _lightMutedCtrl.text = '#6e6b64';
-      _lightCardCtrl.text = '#ffffff';
-      _lightRadius = '4px';
-      _lightBgMode = 'solid';
-      _lightBgSolid = '#f5f4f0';
-      _lightBgCtrl.text = '#f5f4f0';
-
-      _darkAccentCtrl.text = '#7065a2';
-      _darkAccent2Ctrl.text = '#968cc9';
-      _darkAccent3Ctrl.text = '#b4acdc';
-      _darkInkCtrl.text = '#f2f1f6';
-      _darkMutedCtrl.text = '#b5b3c2';
-      _darkCardCtrl.text = '#2b2c32';
-      _darkRadius = '4px';
-      _darkBgMode = 'solid';
-      _darkBgSolid = '#222327';
-      _darkBgCtrl.text = '#222327';
-    });
+    setState(() => _populateFormFromPreset(ThemePresetModel.blank(name: _themes[_selectedPresetIndex].name)));
 
     ObsidianFeedback.showSuccess(
       context,
@@ -997,17 +1008,19 @@ class _ThemeEditorScreenState extends State<ThemeEditorScreen> {
             builder: (ctx) {
               final availableRadii = <String, String>{
                 '0px': 'Square (0px)',
-                '4px': 'Tight (4px, default)',
+                '4px': 'Tight (4px)',
                 '6px': 'Subtle Rounded (6px)',
                 '8px': 'Standard Rounded (8px)',
                 '12px': 'Standard Rounded (12px)',
                 '999px': 'Fully Rounded / Pill (999px)',
               };
 
-              final effectiveRadiusVal = radiusVal.trim().isEmpty ? '4px' : radiusVal.trim();
+              final effectiveRadiusVal = radiusVal.trim();
               if (!availableRadii.containsKey(effectiveRadiusVal)) {
                 availableRadii[effectiveRadiusVal] = 'Custom ($effectiveRadiusVal)';
               }
+              final defaultRadius = _defaultsFor(isDark: isDarkModeConfig)['radius']!;
+              availableRadii[defaultRadius] = 'Default ($defaultRadius)';
 
               final radiusItems = availableRadii.entries.map((e) {
                 return DropdownMenuItem<String>(

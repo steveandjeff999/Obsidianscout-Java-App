@@ -26,6 +26,10 @@ import '../widgets/draft_restore_banner.dart';
 import '../widgets/submit_review_sheet.dart';
 import '../models/canvas_layout.dart';
 import '../widgets/canvas_form_view.dart';
+import '../services/agent_service.dart';
+import '../services/voice_scout.dart';
+import '../services/voice_scout_prefs.dart';
+import '../widgets/agent/voice_scout_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MatchScoutScreen extends StatefulWidget {
@@ -92,6 +96,32 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
   bool _prefersClassic = false;
   Set<String> _invalidFieldIds = const {};
 
+  // Voice scouting: off unless turned on for this device.
+  late final VoiceScout _voice = VoiceScout(
+    service: AgentService(widget.apiService),
+    form: VoiceScoutForm(
+      fields: () => _config?.fields ?? const [],
+      read: (id) => _formData[id],
+      write: (id, value) {
+        if (mounted) _onFieldChanged(id, value);
+      },
+      switchPhase: _voiceSwitchPhase,
+      phases: const [
+        {'id': 'auto', 'label': 'Auto'},
+        {'id': 'teleop', 'label': 'Teleop'},
+        {'id': 'endgame', 'label': 'Endgame'},
+        {'id': 'postmatch', 'label': 'Post Match'},
+      ],
+    ),
+  );
+
+  bool _voiceSwitchPhase(String phase) {
+    if (!mounted || !const {'auto', 'teleop', 'endgame', 'postmatch'}.contains(phase)) return false;
+    if (_useCanvas) return _canvasKey.currentState?.showPhase(phase) ?? false;
+    setState(() => _activeTab = phase);
+    return true;
+  }
+
   /// The team's own layout wins, even one that only says "classic"; with none, the season default applies.
   Map<String, dynamic>? get _effectiveLayout => _config?.layout ?? _seasonLayout;
 
@@ -129,6 +159,7 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(VoiceScoutPrefs.load());
     _loadFormStyle();
     _loadSeasonCanvas();
     _loadPageData();
@@ -139,6 +170,7 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _voice.dispose();
     _draftSaveTimer?.cancel();
     _gamepadSubscription?.cancel();
     _watchRemoteSub?.cancel();
@@ -148,6 +180,7 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) _voice.stop();
     if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
       if (_isFormDirty) {
         _saveDraftImmediate();
@@ -286,6 +319,8 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
   @override
   void didUpdateWidget(covariant MatchScoutScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Never listen while another page is showing.
+    if (oldWidget.isVisible && !widget.isVisible) _voice.stop();
     final hasNewInitialParams = widget.initialMatchKey != oldWidget.initialMatchKey ||
         widget.initialMatchNumber != oldWidget.initialMatchNumber ||
         widget.initialTargetTeamNumber != oldWidget.initialTargetTeamNumber ||
@@ -915,6 +950,7 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
       'matchNumber': _selectedMatch!.matchNumber,
       'targetTeamNumber': _selectedTeam!.teamNumber,
       ..._formData,
+      if (_voice.log case final log when log.isNotEmpty) 'voiceLog': log,
     };
 
     final response = await widget.apiService.submitMatchScouting(data);
@@ -1044,6 +1080,7 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
   }
 
   void _resetForm() {
+    _voice.reset();
     ScoutingDraftService.clearDraft('match');
     if (_config != null) {
       setState(() {
@@ -1861,8 +1898,14 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
           )
         : null;
 
+    final voice = ValueListenableBuilder<bool>(
+      valueListenable: VoiceScoutPrefs.enabled,
+      builder: (_, on, __) => on ? VoiceScoutBar(voice: _voice) : const SizedBox.shrink(),
+    );
+
     if (!_useCanvas) {
       return [
+        voice,
         if (toggle != null) toggle,
         _buildTabRow(),
         _buildActiveTabFields(fields, isDesktop: isDesktop),
@@ -1870,6 +1913,7 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
     }
 
     return [
+      voice,
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16.0),
         child: Row(

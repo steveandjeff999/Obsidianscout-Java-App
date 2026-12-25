@@ -58,7 +58,10 @@ import '../screens/redis_status_screen.dart';
 import '../screens/docs_screen.dart';
 import '../screens/tutorials_screen.dart';
 import '../screens/public_data_screen.dart';
+import '../screens/agent_review_screen.dart';
+import '../screens/assistant_features_screen.dart';
 import '../screens/assistant_screen.dart';
+import '../screens/automations_screen.dart';
 import '../screens/my_stats_screen.dart';
 
 class MatchScoutParams {
@@ -106,7 +109,7 @@ class ShellScreenRegistry {
   ShellScreenRegistry._();
 
   /// Total number of shell screens (indices 0 to [screenCount] - 1).
-  static const int screenCount = 60;
+  static const int screenCount = 63;
 
   static const List<String> titleKeys = [
     'nav.dashboard',
@@ -169,6 +172,9 @@ class ShellScreenRegistry {
     'nav.public_data',
     'nav.assistant',
     'nav.my_stats',
+    'nav.agent_review',
+    'nav.automations',
+    'nav.assistant_features',
   ];
 
   static const List<String> subtitleKeys = [
@@ -232,6 +238,9 @@ class ShellScreenRegistry {
     'subtitle.public_data',
     'subtitle.assistant',
     'mystats.notice',
+    'subtitle.agent_review',
+    'subtitle.automations',
+    'subtitle.assistant_features',
   ];
 
   static String getTitleKey(int index) {
@@ -370,10 +379,37 @@ class ShellScreenRegistry {
         return 'assistant';
       case 59:
         return 'my-stats';
+      case 60:
+        return 'agent-review';
+      case 61:
+        return 'automations';
+      case 62:
+        return 'assistant-features';
       default:
         return 'dashboard';
     }
   }
+
+  /// Website addresses whose page has another name in the app.
+  static const Map<String, int> _sitePages = {'config': 5, 'assignments': 30, 'team': 8, 'index': 0};
+
+  /// The page for a website address such as `/pick-list`, or null when the app has none.
+  static int? indexForPath(String path) {
+    final name = (Uri.tryParse(path)?.path ?? '').replaceAll(RegExp(r'^/+|/+$|\.html$'), '');
+    if (name.isEmpty) return 0;
+    if (_sitePages[name] case final i?) return i;
+    for (var i = 0; i < screenCount; i++) {
+      if (getPageIdForIndex(i) == name) return i;
+    }
+    return null;
+  }
+
+  /// The website address of a page, the way the assistant knows it.
+  static String pathForIndex(int index) => switch (index) {
+        5 => '/config',
+        30 => '/assignments',
+        _ => '/${getPageIdForIndex(index)}',
+      };
 
   static IconData getScreenIcon(int index) {
     switch (index) {
@@ -495,6 +531,12 @@ class ShellScreenRegistry {
         return Icons.public_rounded;
       case 58:
         return Icons.auto_awesome_rounded;
+      case 60:
+        return Icons.rate_review_rounded;
+      case 61:
+        return Icons.bolt_rounded;
+      case 62:
+        return Icons.checklist_rounded;
       default:
         return Icons.dashboard_rounded;
     }
@@ -638,6 +680,12 @@ class ShellScreenRegistry {
         return context.tr('nav.assistant', 'Assistant');
       case 59:
         return context.tr('nav.my_stats', 'My Stats');
+      case 60:
+        return context.tr('nav.agent_review', 'Assistant Reviews');
+      case 61:
+        return context.tr('nav.automations', 'Automations');
+      case 62:
+        return context.tr('nav.assistant_features', 'Assistant Features');
       default:
         return 'Dashboard';
     }
@@ -673,6 +721,7 @@ class ShellScreenRegistry {
             String? sourceAssignmentId})
         onNavigateToQualScout,
   }) {
+    final agentOn = apiService.hasPageAccess('agent-review');
     switch (screenIndex) {
       case 0:
         return DashboardScreen(
@@ -1101,12 +1150,59 @@ class ShellScreenRegistry {
           apiService: apiService,
           isVisible: isTabActive && currentIndex == 58,
           isBarsVisible: isBarsVisible,
+          onOpenReviews: agentOn ? () => onNavigateScreen(60) : null,
+          onOpenAutomations: agentOn ? () => onNavigateScreen(61) : null,
+          onOpenFeatures: agentOn ? () => onNavigateScreen(62) : null,
+          onOpenSettings: () => onNavigateScreen(5),
+          buildPage: (index, open) => buildScreenByIndex(
+            screenIndex: index,
+            apiService: apiService,
+            isTabActive: true,
+            currentIndex: index,
+            isBarsVisible: false,
+            pendingMatchParams: open.match,
+            pendingPitParams: open.pit,
+            pendingQualParams: open.qual,
+            onNavigateScreen: open.page,
+            onOpenQrScanner: () {},
+            onLogout: () async {}, // the assistant's pane never signs anyone out
+            onNavigateToMatchScout: ({matchKey, matchNumber, targetTeamNumber, sourceAssignmentId}) => open.scout(
+                1, match: MatchScoutParams(matchKey: matchKey, matchNumber: matchNumber, targetTeamNumber: targetTeamNumber, sourceAssignmentId: sourceAssignmentId)),
+            onNavigateToPitScout: ({targetTeamNumber, sourceAssignmentId}) =>
+                open.scout(2, pit: PitScoutParams(targetTeamNumber: targetTeamNumber, sourceAssignmentId: sourceAssignmentId)),
+            onNavigateToQualScout: ({matchKey, matchNumber, allianceColor, targetTeamNumber, sourceAssignmentId}) => open.scout(3,
+                qual: QualScoutParams(
+                    matchKey: matchKey, matchNumber: matchNumber, allianceColor: allianceColor, targetTeamNumber: targetTeamNumber, sourceAssignmentId: sourceAssignmentId)),
+          ),
         );
       case 59:
         return MyStatsScreen(
           apiService: apiService,
           isVisible: isTabActive && currentIndex == 59,
           isBarsVisible: isBarsVisible,
+        );
+      case 60:
+        return AgentReviewScreen(
+          apiService: apiService,
+          isVisible: isTabActive && currentIndex == 60,
+          isBarsVisible: isBarsVisible,
+          onOpenAssistant: () => onNavigateScreen(58),
+          onOpenFeatures: () => onNavigateScreen(62),
+        );
+      case 61:
+        return AutomationsScreen(
+          apiService: apiService,
+          isVisible: isTabActive && currentIndex == 61,
+          isBarsVisible: isBarsVisible,
+          onOpenReviews: () => onNavigateScreen(60),
+        );
+      case 62:
+        return AssistantFeaturesScreen(
+          apiService: apiService,
+          isVisible: isTabActive && currentIndex == 62,
+          isBarsVisible: isBarsVisible,
+          onOpenAssistant: () => onNavigateScreen(58),
+          onOpenReviews: () => onNavigateScreen(60),
         );
       default:
         return DashboardScreen(

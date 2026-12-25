@@ -136,12 +136,16 @@ class ObsidianAnimatedIndexedStack extends StatefulWidget {
   final int itemCount;
   final Duration duration;
 
+  /// Pages that keep their state, and any work in progress, while another page is shown.
+  final Set<int> keepState;
+
   const ObsidianAnimatedIndexedStack({
     super.key,
     required this.index,
     this.children,
     this.itemBuilder,
     int? itemCount,
+    this.keepState = const {},
     this.duration = const Duration(milliseconds: 260),
   })  : itemCount = itemCount ?? (children != null ? children.length : 0),
         assert(children != null || (itemBuilder != null && itemCount != null),
@@ -156,6 +160,7 @@ class _ObsidianAnimatedIndexedStackState extends State<ObsidianAnimatedIndexedSt
   late AnimationController _controller;
   late Animation<double> _curvedAnimation;
   final Set<int> _activatedIndices = {};
+  final Map<int, GlobalKey> _stateKeys = {};
   int _currentIndex = 0;
   int _previousIndex = 0;
   bool _isMovingForward = true;
@@ -281,7 +286,10 @@ class _ObsidianAnimatedIndexedStackState extends State<ObsidianAnimatedIndexedSt
 
         final isCurrent = index == _currentIndex;
         final isPrevious = index == _previousIndex;
-        final childWidget = getChild(index);
+        // The wrappers below differ between hidden, moving and shown, which would otherwise rebuild the page from nothing.
+        final childWidget = widget.keepState.contains(index)
+            ? KeyedSubtree(key: _stateKeys.putIfAbsent(index, GlobalKey.new), child: getChild(index))
+            : getChild(index);
 
         // Static non-transitioning state
         if (!isAnimating) {

@@ -20,6 +20,10 @@ const int kMinServerApiLevel = 5;
 /// the editor on servers at this level or newer, since the feature is still being tested.
 const int kSharedApiKeysServerApiLevel = 2;
 
+/// Server API level that added debug files (`/api/user/debug-config`, `/api/admin/debug-config`). On older servers a
+/// debug file is made from the app's saved copies, and loading one is hidden.
+const int kDebugConfigServerApiLevel = 6;
+
 enum ServerCompatStatus { compatible, serverTooOld, appTooOld }
 
 class ServerCompatibility {

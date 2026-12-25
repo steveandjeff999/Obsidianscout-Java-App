@@ -11,10 +11,12 @@ import '../models/desktop_tab_model.dart';
 import '../models/security_models.dart';
 import '../screens/ip_blocked_screen.dart';
 import '../screens/login_screen.dart';
+import '../screens/assistant_screen.dart' show kAssistantScreen;
 import '../screens/match_list_screen.dart';
 import '../screens/qr_scanner_screen.dart';
 import '../screens/team_details_screen.dart';
 import '../services/account_manager_service.dart';
+import '../services/agent_service.dart' show AgentLinks;
 import '../services/api_service.dart';
 import '../services/app_update_service.dart';
 import '../services/auth_storage_service.dart';
@@ -596,6 +598,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           _navigateScreen(6);
         });
       }
+    }, onOpenAgent: (target) {
+      if (!mounted) return;
+      if (target.proposalId != null) AgentLinks.proposal.value = target.proposalId;
+      _navigateScreen(target.automations ? 61 : 60);
     });
   }
 
@@ -1089,6 +1095,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   key: ValueKey('tab_stack_${tab.id}'),
                   index: tab.screenIndex,
                   itemCount: ShellScreenRegistry.screenCount,
+                  keepState: const {kAssistantScreen}, // an answer goes on while the user looks at another page
                   itemBuilder: (ctx, idx) => _buildScreenByIndex(
                     idx,
                     isTabActive: tab.id == _activeTabId,
@@ -1250,6 +1257,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       key: const ValueKey('obsidian_main_indexed_stack'),
       index: _currentIndex,
       itemCount: ShellScreenRegistry.screenCount,
+      keepState: const {kAssistantScreen}, // an answer goes on while the user looks at another page
       itemBuilder: (ctx, idx) => _buildScreenByIndex(
         idx,
         isTabActive: true,

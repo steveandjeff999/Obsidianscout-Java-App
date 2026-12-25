@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../theme/obsidian_ui_theme.dart';
+import '../widgets/debug_config_card.dart';
 import '../widgets/obsidian_feedback.dart';
 import '../widgets/ported_page_kit.dart';
 
@@ -171,6 +172,7 @@ class _BackupScreenState extends State<BackupScreen> {
           ),
         ),
         if (_report != null) _buildReport(context, _report!),
+        if (_isSuper) DebugImportCard(apiService: widget.apiService),
       ],
     );
   }

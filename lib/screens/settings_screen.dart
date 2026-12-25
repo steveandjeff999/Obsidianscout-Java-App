@@ -1,3 +1,6 @@
+import '../models/agent_models.dart' show kAgentFeature;
+import '../widgets/agent/ai_settings_card.dart';
+import '../widgets/debug_config_card.dart';
 import '../widgets/user_export_card.dart';
 import 'season_rollover_screen.dart';
 import '../widgets/event_readiness_card.dart';
@@ -907,7 +910,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       DropdownMenuItem(
                                           value: ObsidianThemeMode.defaultTheme,
                                           child: Text(
-                                              'Default (Old — Dark Grey & Purple)')),
+                                              'Default (Old)')),
                                       DropdownMenuItem(
                                           value: ObsidianThemeMode.dark,
                                           child: Text('Dark Mode')),
@@ -972,22 +975,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 value: ObsidianUiStyle.frosted,
                                 child: Text(context.tr(
                                     'config.ui_style_frosted',
-                                    'Frosted Monochrome (Default)'))),
+                                    'Default'))),
                             DropdownMenuItem(
                                 value: ObsidianUiStyle.standard,
                                 child: Text(context.tr(
                                     'config.ui_style_standard',
-                                    'Default (Old — Dark Grey & Purple)'))),
+                                    'Default (Old)'))),
                             DropdownMenuItem(
                                 value: ObsidianUiStyle.posterSheet,
                                 child: Text(context.tr('config.ui_style_poster_sheet', 'Poster (Cream)'))),
-                            DropdownMenuItem(
+                            // Retired styles: listed only while in use, since the
+                            // dropdown needs an item for its current value.
+                            if (current == ObsidianUiStyle.posterSoda)
+                              DropdownMenuItem(
                                 value: ObsidianUiStyle.posterSoda,
                                 child: Text(context.tr('config.ui_style_poster_soda', 'Poster (Green)'))),
-                            DropdownMenuItem(
+                            if (current == ObsidianUiStyle.posterDiner)
+                              DropdownMenuItem(
                                 value: ObsidianUiStyle.posterDiner,
                                 child: Text(context.tr('config.ui_style_poster_diner', 'Poster (Teal)'))),
-                            DropdownMenuItem(
+                            if (current == ObsidianUiStyle.posterBlueprint)
+                              DropdownMenuItem(
                                 value: ObsidianUiStyle.posterBlueprint,
                                 child: Text(context.tr('config.ui_style_poster_blueprint', 'Poster (Blue)'))),
                             DropdownMenuItem(
@@ -1030,14 +1038,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ),
                                   _helpTip(
                                     context.tr('config.page_colors_tip',
-                                        'Show red/blue alliance and status colors in Frosted Monochrome mode. Turn off for pure black & white.'),
+                                        'Show red/blue alliance and status colors in the Default style. Turn off for pure black & white.'),
                                     secondaryTextColor,
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Keep alliance and status colors visible in Frosted Monochrome mode.',
+                                'Keep alliance and status colors visible in the Default style.',
                                 style: TextStyle(
                                     fontSize: 12, color: secondaryTextColor),
                               ),
@@ -1602,6 +1610,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           UserExportCard(apiService: widget.apiService),
           const SizedBox(height: 16),
 
+          DebugConfigCard(apiService: widget.apiService),
+          const SizedBox(height: 16),
+
           // Season rollover wizard (#98), admins only.
           if (widget.apiService.isAdmin && widget.apiService.hasFeature('season_rollover')) ...[
             ObsidianGlassCard(
@@ -2025,6 +2036,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
+          const SizedBox(height: 16),
+          AiSettingsCard(apiService: widget.apiService),
+          if (widget.apiService.isAdmin && widget.apiService.hasFeature(kAgentFeature))
+            TeamAiSettingsCard(apiService: widget.apiService),
           const SizedBox(height: 16),
           // Gamepad & Game Controller Card
           ListenableBuilder(

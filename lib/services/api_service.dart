@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'net/net_client.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/agent_models.dart' show kAgentFeature;
 import '../models/api_response.dart';
 import '../models/cluster_models.dart';
 import '../models/config_models.dart';
@@ -2346,12 +2347,27 @@ class ApiService {
     'battery-tracker'
   ];
 
+  static const Set<String> agentPages = {
+    'agent-review',
+    'automations',
+    'assistant-features'
+  };
+
   bool get nonScoutingToolsEnabled =>
       _currentUser?.nonScoutingToolsEnabled ?? false;
 
   /// Saves the Non-Scouting Tools preference to the user's account (it follows them across devices).
-  Future<ApiResponse<UserModel>> setNonScoutingToolsEnabled(
-      bool enabled) async {
+  Future<ApiResponse<UserModel>> setNonScoutingToolsEnabled(bool enabled) =>
+      _setUserSwitch('nonScoutingToolsEnabled', enabled);
+
+  bool get localAiEnabled => _currentUser?.localAiEnabled ?? false;
+
+  /// Turns the AI assistant on or off for the user's account.
+  Future<ApiResponse<UserModel>> setLocalAiEnabled(bool enabled) =>
+      _setUserSwitch('localAiEnabled', enabled);
+
+  Future<ApiResponse<UserModel>> _setUserSwitch(
+      String key, bool enabled) async {
     if (!_isOnline) {
       return ApiResponse.error(message: 'offline');
     }
@@ -2359,7 +2375,7 @@ class ApiService {
       final response = await http.put(
         Uri.parse('$_currentServerUrl/api/user'),
         headers: _headers,
-        body: jsonEncode({'nonScoutingToolsEnabled': enabled}),
+        body: jsonEncode({key: enabled}),
       );
       _checkResponse(response);
       if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -2368,7 +2384,7 @@ class ApiService {
         final updated = decoded is Map<String, dynamic> && decoded['id'] != null
             ? UserModel.fromJson({...?current?.toJson(), ...decoded})
             : UserModel.fromJson(
-                {...?current?.toJson(), 'nonScoutingToolsEnabled': enabled});
+                {...?current?.toJson(), key: enabled});
         _currentUser = updated;
         await _setCache(
             'cache_auth_me', jsonEncode({'user': updated.toJson()}));
@@ -3438,6 +3454,9 @@ class ApiService {
     if (pageId == matchPredictionsPage || pageId == 'prediction-leaderboard') {
       return matchPredictionsEnabled;
     }
+
+    // The assistant's drafts, automations and feature list are behind a feature flag, for every role.
+    if (agentPages.contains(pageId)) return hasFeature(kAgentFeature);
 
     final role = (_currentUser?.role ?? 'SCOUT').toUpperCase();
 

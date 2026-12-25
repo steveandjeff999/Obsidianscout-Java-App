@@ -445,6 +445,27 @@ class _ObsidianNavigationDrawerState extends State<ObsidianNavigationDrawer> {
             'subKey': 'subtitle.assistant',
           },
           {
+            'pageId': 'agent-review',
+            'index': 60,
+            'icon': Icons.rate_review_rounded,
+            'labelKey': 'nav.agent_review',
+            'subKey': 'subtitle.agent_review',
+          },
+          {
+            'pageId': 'automations',
+            'index': 61,
+            'icon': Icons.bolt_rounded,
+            'labelKey': 'nav.automations',
+            'subKey': 'subtitle.automations',
+          },
+          {
+            'pageId': 'assistant-features',
+            'index': 62,
+            'icon': Icons.checklist_rounded,
+            'labelKey': 'nav.assistant_features',
+            'subKey': 'subtitle.assistant_features',
+          },
+          {
             'pageId': 'backup',
             'index': 49,
             'icon': Icons.import_export_rounded,

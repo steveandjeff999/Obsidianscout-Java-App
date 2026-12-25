@@ -686,6 +686,9 @@ const List<String> bypassPages = [
   'assistant',
   'public-data',
   'my-stats',
+  'agent-review',
+  'automations',
+  'assistant-features',
 ];
 
 class UserModel {
@@ -700,6 +703,9 @@ class UserModel {
 
   /// Personal Settings > Non-Scouting Tools: shows drive-team tools such as the Match Checklist.
   final bool nonScoutingToolsEnabled;
+
+  /// Personal Settings > AI Assistant: the user's opt-in, shared with the website.
+  final bool localAiEnabled;
   final String? createdAt;
   final String? lastLogin;
 
@@ -716,6 +722,7 @@ class UserModel {
     this.profilePicture,
     this.notificationPreference,
     this.nonScoutingToolsEnabled = false,
+    this.localAiEnabled = false,
     this.createdAt,
     this.lastLogin,
     this.customPages = const [],
@@ -777,6 +784,7 @@ class UserModel {
       profilePicture: json['profilePicture']?.toString(),
       notificationPreference: json['notificationPreference']?.toString(),
       nonScoutingToolsEnabled: json['nonScoutingToolsEnabled'] == true,
+      localAiEnabled: json['localAiEnabled'] == true,
       createdAt: json['createdAt']?.toString(),
       lastLogin: json['lastLogin']?.toString(),
       customPages: json['customPages'] is List
@@ -796,6 +804,7 @@ class UserModel {
       'profilePicture': profilePicture,
       'notificationPreference': notificationPreference,
       'nonScoutingToolsEnabled': nonScoutingToolsEnabled,
+      'localAiEnabled': localAiEnabled,
       'createdAt': createdAt,
       'lastLogin': lastLogin,
       if (customPages.isNotEmpty) 'customPages': customPages,
@@ -896,6 +905,31 @@ class ThemePresetModel {
     this.darkCard = '',
   });
 
+  /// Every field left at its default, as the website saves an untouched theme.
+  const ThemePresetModel.blank({this.name = 'Default'})
+      : lightAccent = '',
+        lightAccent2 = '',
+        lightAccent3 = '',
+        lightBg = '',
+        lightInk = '',
+        lightMuted = '',
+        lightRadius = '',
+        darkAccent = '',
+        darkAccent2 = '',
+        darkAccent3 = '',
+        darkBg = '',
+        darkInk = '',
+        darkMuted = '',
+        darkRadius = '',
+        btnRadius = '',
+        lightCard = '',
+        darkCard = '';
+
+  /// The "Default" preset used to be saved with the old palette written out in full; those values mean "default".
+  /// Themes saved since then leave [btnRadius] blank, so every colour in them is deliberate. Same rule as the
+  /// website's js/layout/theme.js.
+  bool get hasLegacyDefaults => (name.isEmpty || name == 'Default') && btnRadius.isNotEmpty;
+
   factory ThemePresetModel.fromJson(Map<String, dynamic> json) {
     return ThemePresetModel(
       name: json['name']?.toString() ?? 'Default',
@@ -940,7 +974,8 @@ class ThemePresetModel {
       'darkInk': darkInk,
       'darkMuted': darkMuted,
       'darkRadius': darkRadius,
-      'btnRadius': darkRadius.isNotEmpty ? darkRadius : btnRadius,
+      // Sent as stored: blank marks a theme whose defaults are saved as '' (see [hasLegacyDefaults]).
+      'btnRadius': btnRadius,
       'lightCard': lightCard,
       'darkCard': darkCard,
     };
