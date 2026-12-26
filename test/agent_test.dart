@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:obsidianscout_app/widgets/agent/ai_settings_card.dart';
 import 'package:obsidianscout_app/data/local_store.dart';
 import 'package:obsidianscout_app/models/agent_models.dart';
 import 'package:obsidianscout_app/models/api_response.dart';
@@ -113,6 +114,22 @@ void main() {
         expect(engineRequestAllowed(m, p), isFalse, reason: '$m $p');
       }
     });
+  });
+
+  testWidgets('an outside AI key needs the user to say they are 18 or older', (t) async {
+    await bigScreen(t);
+    final api = FakeApi({
+      'GET /api/local-ai/external': {'configured': false, 'adultConfirmed': false},
+      'PUT /api/local-ai/external/adult': {'adultConfirmed': true},
+    });
+    await t.pumpWidget(host(SingleChildScrollView(child: AiConfigForm(service: AgentService(api)))));
+    await t.pumpAndSettle();
+    final save = find.widgetWithText(FilledButton, 'Save');
+    expect(t.widget<FilledButton>(save).onPressed, isNull);
+    await t.tap(find.byKey(const Key('ai-adult')));
+    await t.pumpAndSettle();
+    expect(api.calls.last.$2, '/api/local-ai/external/adult');
+    expect(t.widget<FilledButton>(save).onPressed, isNotNull);
   });
 
   test('chunks never split a character', () {

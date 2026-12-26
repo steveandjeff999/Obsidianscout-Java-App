@@ -737,62 +737,30 @@ class _PrescoutScreenState extends State<PrescoutScreen> {
     );
   }
 
-  Future<void> _handleClearForm() async {
-    final surfaceColor = ObsidianUITheme.getSurfaceColor(context);
-    final primaryTextColor = ObsidianUITheme.getPrimaryTextColor(context);
-    final secondaryTextColor = ObsidianUITheme.getSecondaryTextColor(context);
-    final tertiaryTextColor = ObsidianUITheme.getTertiaryTextColor(context);
-
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: surfaceColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ObsidianTokens.radius)),
-        title: Row(
-          children: [
-            const Icon(Icons.warning_amber_rounded, color: ObsidianUITheme.warningOrange, size: 28),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                context.tr('scout.clear_form'),
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: primaryTextColor),
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          context.tr('scout.confirm_clear'),
-          style: TextStyle(color: secondaryTextColor, height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(context.tr('events.cancel'), style: TextStyle(color: tertiaryTextColor)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: ObsidianUITheme.errorRed,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(context.tr('scout.clear_form'), style: const TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true) {
-      ScoutingConfigModel? activeConfig;
-      if (_currentMode == PrescoutMode.match) activeConfig = _matchConfig;
-      if (_currentMode == PrescoutMode.pit) activeConfig = _pitConfig;
-      if (_currentMode == PrescoutMode.qual) activeConfig = _qualConfig;
-
-      if (activeConfig != null) {
-        setState(() {
-          _resetFormData(activeConfig!);
-        });
+  /// Clears the form straight away, with a few seconds to undo it.
+  void _clearWithUndo() {
+    final before = Map<String, dynamic>.of(_formData);
+    final mode = _currentMode, selection = _loadedSelectionKey;
+    final config = switch (mode) {
+      PrescoutMode.match => _matchConfig,
+      PrescoutMode.pit => _pitConfig,
+      PrescoutMode.qual => _qualConfig,
+      _ => null,
+    };
+    if (config == null) return;
+    setState(() => _resetFormData(config));
+    ObsidianFeedback.showUndo(context, message: context.tr('dialog.form_cleared', 'Form cleared'), onUndo: () {
+      if (!mounted) return;
+      if (_currentMode != mode || _loadedSelectionKey != selection) {
+        ObsidianFeedback.showWarning(context, message: context.tr('dialog.undo_moved_on', 'You have moved to another entry, so the form was not restored.'));
+        return;
       }
-    }
+      setState(() {
+        _formData
+          ..clear()
+          ..addAll(before);
+      });
+    });
   }
 
   @override
@@ -1598,7 +1566,7 @@ class _PrescoutScreenState extends State<PrescoutScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                onPressed: _handleClearForm,
+                onPressed: _clearWithUndo,
                 icon: const Icon(Icons.delete_outline_rounded, size: 18, color: ObsidianUITheme.errorRed),
                 label: Text(
                   context.tr('scout.clear_form'),

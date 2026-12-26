@@ -115,6 +115,7 @@ class _AiConfigFormState extends State<AiConfigForm> {
   AiExternalConfig? _config;
   String _provider = AiProvider.all.first.id;
   bool _digest = false;
+  bool _adult = false;
   bool _busy = false;
   String? _error;
   String? _status;
@@ -149,6 +150,7 @@ class _AiConfigFormState extends State<AiConfigForm> {
     _model.text = c.model.isNotEmpty ? c.model : p.defaultModel;
     _baseUrl.text = c.baseUrl.isNotEmpty ? c.baseUrl : p.baseUrl;
     _digest = c.automationDigestEnabled;
+    _adult = c.adultConfirmed;
     _key.clear();
   }
 
@@ -203,10 +205,23 @@ class _AiConfigFormState extends State<AiConfigForm> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      if (res.success) _show(const AiExternalConfig());
+      if (res.success) _show(AiExternalConfig(adultConfirmed: _adult));
     });
     reportResult(context, res,
         action: context.tr('ai.external.remove', 'Remove'), success: context.tr('ai.external.removed', 'External AI API key removed'));
+  }
+
+  Future<void> _setAdult(bool value) async {
+    setState(() => _busy = true);
+    final res = await widget.service.confirmAdult(value);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (res.success) _adult = value;
+    });
+    if (!res.success) {
+      ObsidianFeedback.showWarning(context, message: res.message ?? context.tr('terms.accept_failed', "That didn't save. Check your connection and try again."));
+    }
   }
 
   Future<void> _test() async {
@@ -273,12 +288,24 @@ class _AiConfigFormState extends State<AiConfigForm> {
             value: _digest,
             onChanged: _busy ? null : (v) => setState(() => _digest = v),
           ),
+        CheckboxListTile(
+          key: const Key('ai-adult'),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text(
+            context.tr('ai.external.adult_confirm',
+                "I am 18 or older. You must be at least 18 to use an external AI API key, including your team's key and voice scouting."),
+            style: const TextStyle(fontSize: 14),
+          ),
+          value: _adult,
+          onChanged: _busy ? null : (v) => _setAdult(v ?? false),
+        ),
         gap,
         Wrap(spacing: 8, runSpacing: 8, children: [
-          FilledButton(onPressed: _busy ? null : _save, child: Text(context.tr('common.save', 'Save'))),
+          FilledButton(onPressed: _busy || !_adult ? null : _save, child: Text(context.tr('common.save', 'Save'))),
           if (!widget.team)
             OutlinedButton(
-                onPressed: _busy || (!config.configured && _key.text.trim().isEmpty && _provider != 'custom') ? _promptForKey : _test,
+                onPressed: _busy || !_adult ? null : (!config.configured && _key.text.trim().isEmpty && _provider != 'custom') ? _promptForKey : _test,
                 child: Text(context.tr('ai.external.test', 'Test Connection'))),
           if (config.configured)
             TextButton(

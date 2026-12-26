@@ -6,6 +6,17 @@ import 'package:obsidianscout_app/models/api_response.dart';
 import 'package:obsidianscout_app/screens/login_screen.dart';
 import 'package:obsidianscout_app/widgets/obsidian_glass_card.dart';
 
+Future<void> fillAgeAndTerms(WidgetTester tester) async {
+  await tester.ensureVisible(find.byKey(const Key('register-age')));
+  await tester.tap(find.byKey(const Key('register-age')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('18 or older').last);
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(find.byKey(const Key('register-terms')));
+  await tester.tap(find.byKey(const Key('register-terms')));
+  await tester.pumpAndSettle();
+}
+
 class _MockRegisterApiService extends ApiService {
   bool isRegistrationLocked = false;
   String? genericError;
@@ -22,6 +33,7 @@ class _MockRegisterApiService extends ApiService {
     String? email,
     String role = "SCOUT",
     bool keepMeLoggedIn = false,
+    String? adminApprovalCode,
   }) async {
     if (isRegistrationLocked) {
       return const ApiResponse.error(
@@ -84,6 +96,7 @@ void main() {
     await tester.enterText(textFields.at(3), 'secret123');
     await tester.enterText(textFields.at(4), 'secret123');
     await tester.pumpAndSettle();
+    await fillAgeAndTerms(tester);
 
     // Tap register submit button
     final registerBtn = find.widgetWithIcon(ObsidianGlassCard, Icons.person_add_rounded);
@@ -129,6 +142,7 @@ void main() {
     await tester.enterText(textFields.at(3), 'secret123');
     await tester.enterText(textFields.at(4), 'secret123');
     await tester.pumpAndSettle();
+    await fillAgeAndTerms(tester);
 
     final registerBtn = find.widgetWithIcon(ObsidianGlassCard, Icons.person_add_rounded);
     await tester.ensureVisible(registerBtn);

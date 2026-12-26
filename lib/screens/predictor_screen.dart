@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../screens/match_briefing_screen.dart';
 import '../widgets/obsidian_page_header.dart';
 import '../theme/alliance_labels.dart';
 import '../theme/obsidian_tokens.dart';
@@ -226,6 +227,12 @@ class _PredictorScreenState extends State<PredictorScreen> with LiveRefresh<Pred
             title: context.tr('predictor.title'),
             description: isFtc ? context.tr('predictor.notice_ftc') : context.tr('predictor.notice'),
             actions: [
+              if (_selectedMatchKey != null && widget.apiService.hasPageAccess('match-briefing'))
+                IconButton(
+                  tooltip: context.tr('nav.match_briefing', 'Match Briefing'),
+                  icon: const Icon(Icons.assignment_ind_rounded, size: 20),
+                  onPressed: () => MatchBriefingScreen.open(context, widget.apiService, matchKey: _selectedMatchKey),
+                ),
               if (_selectedMatchKey != null)
                 IconButton(
                   tooltip: 'Share Match Prediction',

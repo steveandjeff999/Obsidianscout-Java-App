@@ -41,6 +41,13 @@ class _MockAdminApiService extends ApiService {
   }) async {
     return ApiResponse.success(mockUsers);
   }
+
+  @override
+  Future<ApiResponse<String>> createAdminApprovalCode({required int teamNumber, required String program, required String role}) async =>
+      ApiResponse.success('$role-CODE-FOR-$program-$teamNumber');
+
+  @override
+  Future<ApiResponse<String>> createReactivationCode() async => const ApiResponse.success('REACTIVATE-ME');
 }
 
 void main() {
@@ -73,6 +80,66 @@ void main() {
   });
 
   group('UsersScreen Widget Tests', () {
+    Future<void> pick(WidgetTester tester, String field, String choice) async {
+      await tester.tap(find.byKey(Key(field)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(choice).last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('An admin can make an approval code for a role', (tester) async {
+      tester.view.physicalSize = const Size(1400, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final admin = UserModel(id: '2', username: 'admin254', teamNumber: 254, role: 'ADMIN');
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: UsersScreen(apiService: _MockAdminApiService(caller: admin, mockUsers: [admin]))),
+      ));
+      await tester.pumpAndSettle();
+      final button = find.widgetWithText(OutlinedButton, 'Create approval code');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('code-team')), findsNothing);
+      await pick(tester, 'code-role', 'Analytics');
+      await tester.tap(find.widgetWithText(FilledButton, 'Create approval code'));
+      await tester.pumpAndSettle();
+      expect(find.text('ANALYTICS-CODE-FOR-FRC-254'), findsOneWidget);
+      expect(find.text('Reactivate someone blocked by the age check'), findsNothing);
+    });
+
+    testWidgets('A superadmin can make a reactivation code', (tester) async {
+      tester.view.physicalSize = const Size(1400, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final site = UserModel(id: '1', username: 'site', teamNumber: 1, role: 'SUPERADMIN');
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: UsersScreen(apiService: _MockAdminApiService(caller: site, mockUsers: [site]))),
+      ));
+      await tester.pumpAndSettle();
+      final button = find.text('Create reactivation code');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('REACTIVATE-ME'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+
+      // A superadmin also picks the team and program of a sign-up code.
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Create approval code'));
+      await tester.pumpAndSettle();
+      final create = find.widgetWithText(FilledButton, 'Create approval code');
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a valid team number'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('code-team')), '9999');
+      await pick(tester, 'code-program', 'FTC');
+      await pick(tester, 'code-role', 'Admin');
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      expect(find.text('ADMIN-CODE-FOR-FTC-9999'), findsOneWidget);
+    });
+
     testWidgets('Non-admin users see Admin Locked screen', (tester) async {
       final scout = UserModel(id: '3', username: 'scout', teamNumber: 254, role: 'SCOUT');
       final mockApi = _MockAdminApiService(caller: scout, mockUsers: []);

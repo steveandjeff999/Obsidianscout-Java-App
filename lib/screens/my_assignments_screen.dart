@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../screens/match_briefing_screen.dart';
+import '../widgets/calendar_sheet.dart';
 import '../theme/obsidian_tokens.dart';
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
@@ -511,6 +513,17 @@ class _MyAssignmentsScreenState extends State<MyAssignmentsScreen>
               ),
             ],
           ),
+        ),
+        if (widget.apiService.hasPageAccess('match-briefing'))
+          IconButton(
+            icon: const Icon(Icons.assignment_ind_rounded),
+            tooltip: context.tr('nav.match_briefing', 'Match Briefing'),
+            onPressed: () => MatchBriefingScreen.open(context, widget.apiService),
+          ),
+        IconButton(
+          icon: const Icon(Icons.edit_calendar_rounded),
+          tooltip: context.tr('calendar.add', 'Add to calendar'),
+          onPressed: () => showCalendarSheet(context, widget.apiService),
         ),
         IconButton(
           icon: _isRefreshing

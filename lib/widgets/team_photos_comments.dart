@@ -4,6 +4,7 @@ import '../services/api_service.dart';
 import '../theme/obsidian_ui_theme.dart';
 import 'obsidian_image_preview_card.dart';
 import 'ported_page_kit.dart';
+import 'undoable_delete.dart';
 
 /// Robot photo history (#69): every pit / prescout photo of a team the user can see, grouped by event, newest first.
 /// Same data as the website's Team page Photos tab (GET /api/teams/{n}/photos). Tap a photo to enlarge it,
@@ -263,7 +264,7 @@ class _PickCommentsSectionState extends State<PickCommentsSection> {
     if (!mounted) return;
     setState(() {
       _loading = false;
-      _comments = res.success ? jsonMaps(res.data) : [];
+      _comments = res.success ? [for (final c in jsonMaps(res.data)) if (!UndoableDelete.isPending('comment:${c['id']}')) c] : [];
     });
   }
 
@@ -297,16 +298,27 @@ class _PickCommentsSectionState extends State<PickCommentsSection> {
     }
   }
 
-  Future<void> _delete(Map<String, dynamic> c) async {
-    final ok = await confirmPortedAction(context,
-        title: context.tr('comments.delete', 'Delete'), message: context.tr('comments.confirm_delete', 'Delete this comment?'));
-    if (!ok || !mounted) return;
-    final res = await widget.apiService.requestJson('DELETE', '/api/pick-list/comments/${c['id']}');
-    if (!mounted) return;
-    if (reportResult(context, res, action: context.tr('comments.delete', 'Delete'))) {
-      widget.onChanged?.call();
-      _load();
-    }
+  void _delete(Map<String, dynamic> c) {
+    final api = widget.apiService;
+    final key = 'comment:${c['id']}';
+    UndoableDelete.start(
+      context,
+      key: key,
+      message: context.tr('comments.deleted', 'Comment deleted'),
+      commit: () async {
+        final res = await api.requestJson('DELETE', '/api/pick-list/comments/${c['id']}');
+        return res.success ? null : (res.message ?? 'Request failed');
+      },
+      onChanged: () {
+        if (!mounted) return;
+        if (UndoableDelete.isPending(key)) {
+          setState(() => _comments = [for (final other in _comments) if (other['id'] != c['id']) other]);
+          return;
+        }
+        widget.onChanged?.call();
+        _load();
+      },
+    );
   }
 
   String _kindLabel(String k) => {

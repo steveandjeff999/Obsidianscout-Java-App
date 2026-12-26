@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../widgets/undoable_delete.dart';
+import '../widgets/obsidian_feedback.dart';
 import '../theme/obsidian_tokens.dart';
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
@@ -129,7 +131,7 @@ class _ScoutAssignmentsScreenState extends State<ScoutAssignmentsScreen>
 
     if (mounted && cachedAssignments.isNotEmpty) {
       setState(() {
-        _assignments = cachedAssignments;
+        _assignments = _withoutDeleted(cachedAssignments);
         _teams = cachedTeams;
         _matches = cachedMatches;
         _recomputeIndex();
@@ -193,7 +195,7 @@ class _ScoutAssignmentsScreenState extends State<ScoutAssignmentsScreen>
       if (!mounted) return;
 
       setState(() {
-        _assignments = results[0] as List<ScoutingAssignment>;
+        _assignments = _withoutDeleted(results[0] as List<ScoutingAssignment>);
         _teams = results[1] as List<TeamModel>;
         _matches = (results[2] as List<MatchModel>)..sort(MatchModel.compareMatches);
         _recomputeIndex();
@@ -211,7 +213,7 @@ class _ScoutAssignmentsScreenState extends State<ScoutAssignmentsScreen>
   Future<void> _pollAssignmentsSilently() async {
     if (_currentEventKey == null || _currentEventKey!.isEmpty) return;
     try {
-      final results = await widget.apiService.fetchAllAssignments(_currentEventKey);
+      final results = _withoutDeleted(await widget.apiService.fetchAllAssignments(_currentEventKey));
       if (mounted) {
         if (_areAssignmentsEqual(_assignments, results)) return;
         setState(() {
@@ -2136,52 +2138,36 @@ class _ScoutAssignmentsScreenState extends State<ScoutAssignmentsScreen>
     ).then((_) => _isModalOpen = false);
   }
 
-  Future<void> _deleteSingleAssignment(String id) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: ObsidianUITheme.getSurfaceColor(ctx),
-        title: const Text('Delete Assignment'),
-        content: const Text('Are you sure you want to delete this assignment?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: ObsidianUITheme.errorRed),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
+  static String _pendingKey(String id) => 'assignment:$id';
 
-    if (confirmed == true) {
-      try {
-        final success = await widget.apiService.deleteAssignment(id);
-        if (mounted) {
-          if (success) {
-            setState(() {
-              _assignments.removeWhere((a) => a.id == id);
-              _recomputeIndex();
-            });
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Assignment deleted')),
-            );
-          } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Failed to delete assignment.')),
-            );
-          }
-        }
-      } catch (e) {
-        if (mounted) {
-          final msg = e.toString().replaceAll('Exception: ', '');
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(msg)),
-          );
-        }
-      }
-      _loadEventData();
+  /// Leaves out assignments whose deletion can still be undone.
+  static List<ScoutingAssignment> _withoutDeleted(List<ScoutingAssignment> all) =>
+      all.where((a) => !UndoableDelete.isPending(_pendingKey(a.id))).toList();
+
+  void _deleteSingleAssignment(String id) {
+    final api = widget.apiService;
+    final failed = context.tr('assignments.delete_failed', 'Failed to delete assignment');
+    if (!api.isOnline) {
+      ObsidianFeedback.showError(context, message: context.tr('assignments.delete_offline', 'Connect to the internet to delete an assignment.'));
+      return;
     }
+    UndoableDelete.start(
+      context,
+      key: _pendingKey(id),
+      message: context.tr('assignments.deleted', 'Assignment deleted'),
+      commit: () async => await api.deleteAssignment(id) ? null : failed,
+      onChanged: () {
+        if (!mounted) return;
+        if (!UndoableDelete.isPending(_pendingKey(id))) {
+          _loadEventData();
+          return;
+        }
+        setState(() {
+          _assignments = _withoutDeleted(_assignments);
+          _recomputeIndex();
+        });
+      },
+    );
   }
 
   Future<void> _confirmDeleteFiltered(List<ScoutingAssignment> filtered) async {

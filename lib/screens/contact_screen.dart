@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../theme/obsidian_ui_theme.dart';
 import '../widgets/obsidian_glass_card.dart';
+import '../widgets/terms_gate.dart';
 
 class ContactScreen extends StatefulWidget {
   final ApiService apiService;
@@ -501,6 +502,8 @@ class _ContactScreenState extends State<ContactScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 16.0),
+                LegalLinks(serverUrl: () => widget.apiService.currentServerUrl),
                 const SizedBox(height: 32.0),
               ],
             ),

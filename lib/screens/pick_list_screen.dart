@@ -265,8 +265,13 @@ class _PickListScreenState extends State<PickListScreen>
   }
 
   void _removeFromRanking(int teamNumber) {
-    setState(() => _ranking.remove(teamNumber));
+    final index = _ranking.indexOf(teamNumber);
+    if (index < 0) return;
+    setState(() => _ranking.removeAt(index));
     _saveRanking();
+    _offerUndo(_t('pick_list.removed', '{team} removed from the ranking', {'team': teamNumber}), () {
+      if (!_ranking.contains(teamNumber)) _ranking.insert(index.clamp(0, _ranking.length), teamNumber);
+    });
   }
 
   void _moveTeam(int from, int to) {
@@ -291,31 +296,22 @@ class _PickListScreenState extends State<PickListScreen>
     ObsidianFeedback.showSuccess(context, message: _t('pick_list.added_by_score', 'Added {count} teams by score.', {'count': toAdd.length}));
   }
 
-  Future<void> _confirmClear() async {
+  void _clearRanking() {
     if (_ranking.isEmpty) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: ObsidianUITheme.surface,
-        title: Text(_t('pick_list.clear_title', 'Clear ranking?'), style: const TextStyle(color: Colors.white)),
-        content: Text(
-          _t('pick_list.clear_body', 'This removes every team from the ranking. Your Do Not Pick list is not changed.'),
-          style: const TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_t('pick_list.cancel', 'Cancel'))),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: ObsidianUITheme.errorRed),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(_t('pick_list.clear_button', 'Clear'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      setState(() => _ranking.clear());
+    final before = List.of(_ranking);
+    setState(() => _ranking.clear());
+    _saveRanking();
+    // Teams ranked since then keep their place at the top.
+    _offerUndo(_t('pick_list.cleared', 'Ranking cleared'), () => _ranking.addAll(before.where((n) => !_ranking.contains(n)).toList()));
+  }
+
+  void _offerUndo(String message, VoidCallback restore) {
+    final event = _selectedEventKey;
+    ObsidianFeedback.showUndo(context, message: message, onUndo: () {
+      if (!mounted || event != _selectedEventKey) return;
+      setState(restore);
       _saveRanking();
-    }
+    });
   }
 
   // ── Data ────────────────────────────────────────────────
@@ -558,7 +554,7 @@ class _PickListScreenState extends State<PickListScreen>
                 ),
               ),
               TextButton.icon(
-                onPressed: _ranking.isEmpty ? null : _confirmClear,
+                onPressed: _ranking.isEmpty ? null : _clearRanking,
                 icon: const Icon(Icons.clear_all_rounded, size: 16),
                 label: Text(_t('pick_list.clear_button', 'Clear'), style: const TextStyle(fontSize: 12)),
                 style: TextButton.styleFrom(foregroundColor: ObsidianUITheme.errorRed),

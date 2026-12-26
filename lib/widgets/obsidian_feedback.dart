@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../theme/obsidian_tokens.dart';
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 import '../models/api_response.dart';
 import '../theme/obsidian_ui_theme.dart';
 
@@ -110,6 +111,7 @@ class ObsidianFeedback {
     BuildContext? context, {
     required String message,
     String? title,
+    IconData? icon,
     Duration duration = const Duration(seconds: 4),
   }) {
     _showFeedback(
@@ -117,6 +119,25 @@ class ObsidianFeedback {
       type: _FeedbackType.warning,
       title: title,
       message: message,
+      icon: icon,
+      duration: duration,
+    );
+  }
+
+  /// Says something was removed, with a button that brings it back. [onUndo] runs only when the button is pressed.
+  static void showUndo(
+    BuildContext context, {
+    required String message,
+    required VoidCallback onUndo,
+    Duration duration = const Duration(seconds: 7),
+  }) {
+    _showFeedback(
+      context,
+      type: _FeedbackType.success,
+      title: message,
+      message: '',
+      icon: Icons.delete_outline_rounded,
+      action: (label: context.tr('dialog.undo', 'Undo'), run: onUndo),
       duration: duration,
     );
   }
@@ -127,6 +148,8 @@ class ObsidianFeedback {
     String? title,
     required String message,
     int? statusCode,
+    IconData? icon,
+    _FeedbackAction? action,
     required Duration duration,
   }) {
     // 1. Try to display top floating Overlay banner first
@@ -143,6 +166,8 @@ class ObsidianFeedback {
         title: title,
         message: message,
         statusCode: statusCode,
+        customIcon: icon,
+        action: action,
         duration: duration,
       );
       return;
@@ -156,23 +181,23 @@ class ObsidianFeedback {
     messenger.hideCurrentSnackBar();
 
     Color accentColor;
-    IconData icon;
+    IconData defaultIcon;
     String defaultTitle;
 
     switch (type) {
       case _FeedbackType.success:
         accentColor = ObsidianUITheme.successGreen;
-        icon = Icons.check_circle_rounded;
+        defaultIcon = Icons.check_circle_rounded;
         defaultTitle = statusCode != null ? 'Success (HTTP $statusCode)' : 'Success';
         break;
       case _FeedbackType.warning:
         accentColor = ObsidianUITheme.warningOrange;
-        icon = Icons.cloud_off_rounded;
+        defaultIcon = Icons.cloud_off_rounded;
         defaultTitle = 'Offline / Notice';
         break;
       case _FeedbackType.error:
         accentColor = ObsidianUITheme.errorRed;
-        icon = Icons.error_outline_rounded;
+        defaultIcon = Icons.error_outline_rounded;
         defaultTitle = statusCode != null ? 'Failed (HTTP $statusCode)' : 'Failed';
         break;
     }
@@ -187,6 +212,8 @@ class ObsidianFeedback {
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
         duration: duration,
         backgroundColor: const Color(0xFF161B26),
+        persist: false,
+        action: action == null ? null : SnackBarAction(label: action.label, textColor: Colors.white, onPressed: action.run),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(ObsidianTokens.radius),
           side: BorderSide(color: accentColor.withValues(alpha: 0.8), width: 1.6),
@@ -200,7 +227,7 @@ class ObsidianFeedback {
                 color: accentColor.withValues(alpha: 0.2),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: accentColor, size: 22),
+              child: Icon(icon ?? defaultIcon, color: accentColor, size: 22),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -216,15 +243,17 @@ class ObsidianFeedback {
                       fontSize: 14,
                     ),
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    message,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12.5,
-                      height: 1.3,
+                  if (message.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      message,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12.5,
+                        height: 1.3,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -240,6 +269,8 @@ class ObsidianFeedback {
     String? title,
     required String message,
     int? statusCode,
+    IconData? customIcon,
+    _FeedbackAction? action,
     required Duration duration,
   }) {
     _currentOverlayEntry?.remove();
@@ -275,7 +306,8 @@ class ObsidianFeedback {
         final topPadding = MediaQuery.of(context).padding.top;
         return _TopBannerWidget(
           accentColor: accentColor,
-          icon: icon,
+          icon: customIcon ?? icon,
+          action: action,
           title: displayTitle,
           message: message,
           topPadding: topPadding,
@@ -295,9 +327,12 @@ class ObsidianFeedback {
   }
 }
 
+typedef _FeedbackAction = ({String label, VoidCallback run});
+
 class _TopBannerWidget extends StatefulWidget {
   final Color accentColor;
   final IconData icon;
+  final _FeedbackAction? action;
   final String title;
   final String message;
   final double topPadding;
@@ -307,6 +342,7 @@ class _TopBannerWidget extends StatefulWidget {
   const _TopBannerWidget({
     required this.accentColor,
     required this.icon,
+    this.action,
     required this.title,
     required this.message,
     required this.topPadding,
@@ -324,6 +360,7 @@ class _TopBannerWidgetState extends State<_TopBannerWidget>
   late Animation<Offset> _slideAnimation;
   late Animation<double> _fadeAnimation;
   Timer? _autoDismissTimer;
+  bool _dismissed = false;
 
   @override
   void initState() {
@@ -356,6 +393,8 @@ class _TopBannerWidgetState extends State<_TopBannerWidget>
   }
 
   void _handleDismiss() async {
+    if (_dismissed) return;
+    _dismissed = true;
     _autoDismissTimer?.cancel();
     if (mounted) {
       await _controller.reverse();
@@ -433,19 +472,32 @@ class _TopBannerWidgetState extends State<_TopBannerWidget>
                                   fontSize: 14.5,
                                 ),
                               ),
-                              const SizedBox(height: 3.0),
-                              Text(
-                                widget.message,
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 12.5,
-                                  height: 1.3,
+                              if (widget.message.isNotEmpty) ...[
+                                const SizedBox(height: 3.0),
+                                Text(
+                                  widget.message,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 12.5,
+                                    height: 1.3,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         ),
                         const SizedBox(width: 8.0),
+                        if (widget.action case final action?)
+                          TextButton(
+                            style: TextButton.styleFrom(foregroundColor: Colors.white),
+                            onPressed: () {
+                              // It can still be tapped while it slides away, and an undo must run only once.
+                              if (_dismissed) return;
+                              _handleDismiss();
+                              action.run();
+                            },
+                            child: Text(action.label, style: const TextStyle(fontWeight: FontWeight.bold)),
+                          ),
                         IconButton(
                           icon: const Icon(Icons.close_rounded, color: Colors.white60, size: 18.0),
                           padding: EdgeInsets.zero,

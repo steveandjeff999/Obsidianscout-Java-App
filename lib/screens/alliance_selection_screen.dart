@@ -3,6 +3,7 @@ import '../theme/obsidian_tokens.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
+import 'playoff_bracket_screen.dart';
 import '../models/team_match_models.dart';
 import '../services/api_service.dart';
 import '../theme/obsidian_ui_theme.dart';
@@ -693,6 +694,12 @@ class _AllianceSelectionScreenState extends State<AllianceSelectionScreen>
                         ],
                       ),
                     ),
+                    if (widget.apiService.hasPageAccess('playoff-bracket'))
+                      IconButton(
+                        tooltip: context.tr('nav.playoff_bracket', 'Playoff Bracket'),
+                        icon: Icon(Icons.account_tree_rounded, color: ObsidianUITheme.getPrimaryAccent(context)),
+                        onPressed: () => PlayoffBracketScreen.open(context, widget.apiService, eventKey: _selectedEventKey),
+                      ),
                     const SizedBox(width: 8),
                     ElevatedButton.icon(
                       onPressed: _resetBoard,

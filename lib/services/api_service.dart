@@ -42,6 +42,10 @@ import 'net/link_quality.dart';
 import 'scout_history_service.dart';
 import 'server_url.dart';
 
+/// Why the signed-in account can't open a page: a tool the user hasn't turned on, a feature the team has off, a page
+/// for server owners or team admins only, or one its role's page list leaves out.
+enum PageDenial { personal, feature, superadmin, admin, role }
+
 class ApiService {
   static const String keyServerUrl = "obsidianscout_server_url";
   static const String keySessionCookie = "obsidianscout_session_cookie";
@@ -131,6 +135,11 @@ class ApiService {
   _ParkedSession? _parkedSession;
   Future<void> _accountsWrite = Future.value();
   final ValueNotifier<int> permissionsNotifier = ValueNotifier<int>(0);
+
+  /// True while the signed-in user still has to accept the server's current terms (see TermsGateDialog).
+  /// Only a live answer from the server sets it, so nobody is interrupted while offline.
+  final ValueNotifier<bool> termsRequiredNotifier = ValueNotifier<bool>(false);
+  int _termsEpoch = 0;
 
   /// Bumped after each background sync and whenever the user saves something that changes what the
   /// home-screen widgets show (a scouting entry, an assignment status), so they refresh right away.
@@ -1467,6 +1476,8 @@ class ApiService {
     _currentUser = null;
     _features = <String>{};
     _featuresLoaded = false;
+    _termsEpoch++;
+    termsRequiredNotifier.value = false;
     _currentSettings = null;
     settingsNotifier.value = null;
     _keepMeLoggedIn = false;
@@ -1711,6 +1722,8 @@ class ApiService {
     return null;
   }
 
+  /// Creates an account. The sign-up form only calls this once the user has agreed to the terms, so it also
+  /// records that they accepted. If that doesn't save, the app asks again after sign-in.
   Future<ApiResponse<void>> register(
     String username,
     String password, {
@@ -1719,6 +1732,7 @@ class ApiService {
     String? email,
     String role = "SCOUT",
     bool keepMeLoggedIn = false,
+    String? adminApprovalCode,
   }) async {
     try {
       final response = await http.post(
@@ -1733,6 +1747,7 @@ class ApiService {
           'email':
               (email != null && email.trim().isNotEmpty) ? email.trim() : null,
           'keepMeLoggedIn': keepMeLoggedIn,
+          if (adminApprovalCode != null && adminApprovalCode.isNotEmpty) 'adminApprovalCode': adminApprovalCode,
         }),
       );
 
@@ -1779,6 +1794,7 @@ class ApiService {
         _startBackgroundSync();
         await _rememberActiveAccount(
             username: username, teamNumber: teamNumber, program: program);
+        await acceptTerms();
         unawaited(fetchCurrentUser().catchError((_) => null));
         unawaited(fetchSettings().catchError((_) => null));
         return const ApiResponse.success(null);
@@ -1811,6 +1827,8 @@ class ApiService {
     _currentUser = null;
     _features = <String>{};
     _featuresLoaded = false;
+    _termsEpoch++;
+    termsRequiredNotifier.value = false;
     _currentSettings = null;
     settingsNotifier.value = null;
     final prefs = await SharedPreferences.getInstance();
@@ -1966,6 +1984,8 @@ class ApiService {
     _currentUser = null;
     _features = <String>{};
     _featuresLoaded = false;
+    _termsEpoch++;
+    termsRequiredNotifier.value = false;
     _currentSettings = null;
     _sessionPassword = null;
     settingsNotifier.value = null;
@@ -2861,6 +2881,28 @@ class ApiService {
   /// True when the server turned this feature flag on for the user's team (config/FeatureFlags.kt).
   bool hasFeature(String key) => !_featuresLoaded || _features.contains(key);
 
+  /// Records that the signed-in user accepts the server's current terms.
+  Future<bool> acceptTerms() async {
+    final epoch = _authEpoch;
+    try {
+      final uri = Uri.parse('$_currentServerUrl/api/auth/terms');
+      final current = await http.get(uri, headers: _headers);
+      if (current.statusCode != 200) return false;
+      final version = (jsonDecode(current.body) as Map)['version'];
+      final response = await http.post(
+        Uri.parse('$uri/accept'),
+        headers: _headers,
+        body: jsonEncode({'version': version}),
+      );
+      if (response.statusCode != 200 || epoch != _authEpoch) return false;
+      _termsEpoch++;
+      termsRequiredNotifier.value = false;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // User Profile & Settings
   Future<UserModel?> fetchCurrentUser() async {
     final cached = await _getCache("cache_auth_me");
@@ -2883,6 +2925,7 @@ class ApiService {
 
     if (!_isOnline) return _currentUser;
 
+    final termsEpoch = _termsEpoch;
     try {
       final response = await http
           .get(Uri.parse('$_currentServerUrl/api/auth/me'), headers: _headers);
@@ -2893,6 +2936,10 @@ class ApiService {
           if (jsonMap is Map) {
             await _setCache("cache_auth_me", response.body);
             _readFeatures(jsonMap);
+            // Servers without terms don't send this. An answer from before accepting or signing out is stale.
+            if (termsEpoch == _termsEpoch) {
+              termsRequiredNotifier.value = jsonMap['termsAccepted'] == false;
+            }
             final userObj = jsonMap['user'] is Map
                 ? (jsonMap['user'] as Map<String, dynamic>)
                 : (jsonMap is Map<String, dynamic>
@@ -3365,6 +3412,47 @@ class ApiService {
     }
   }
 
+  /// Superadmins only: a one-time code that lifts the age block on someone's device.
+  Future<ApiResponse<String>> createReactivationCode() async {
+    final result = await requestJson('POST', '/api/admin/reactivation-codes', body: const {});
+    final data = result.data;
+    if (result.success && data is Map && data['code'] != null) return ApiResponse.success(data['code'].toString());
+    return ApiResponse.error(message: result.message, statusCode: result.statusCode, isOffline: result.isOffline);
+  }
+
+  /// Uses up a reactivation code on the server at [serverUrl]. Works signed out: someone blocked while signing up has no account.
+  Future<ApiResponse<void>> useReactivationCode(String code, {required String serverUrl}) async {
+    try {
+      final response = await http.post(
+        Uri.parse('${serverUrl.trim().replaceAll(RegExp(r'/+$'), '')}/api/auth/reactivate'),
+        headers: {'Content-Type': 'application/json', 'X-Mobile-App': 'true'},
+        body: jsonEncode({'code': code}),
+      );
+      if (response.statusCode == 200) return const ApiResponse.success(null);
+      return ApiResponse.fromHttpResponse(response);
+    } catch (_) {
+      return const ApiResponse.error();
+    }
+  }
+
+  /// A one-time code that lets someone sign up to [teamNumber] with [role] (always the caller's team, except for superadmins).
+  Future<ApiResponse<String>> createAdminApprovalCode({required int teamNumber, required String program, required String role}) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$_currentServerUrl/api/admin/admin-approval-codes'),
+        headers: _headers,
+        body: jsonEncode({'teamNumber': teamNumber, 'program': program, 'role': role}),
+      );
+      _checkResponse(response);
+      if (response.statusCode == 200) {
+        return ApiResponse.success((jsonDecode(response.body) as Map)['code'].toString());
+      }
+      return ApiResponse.fromHttpResponse(response, defaultErrorMessage: "The code couldn't be created. Try again.");
+    } catch (e) {
+      return ApiResponse.error(message: e.toString());
+    }
+  }
+
   Future<ApiResponse<UserModel>> updateAdminUser(
     String userId, {
     String? username,
@@ -3443,6 +3531,27 @@ class ApiService {
     } catch (e) {
       return ApiResponse.error(message: e.toString());
     }
+  }
+
+  /// Why [hasPageAccess] says no to [pageId], in the same order it checks.
+  PageDenial pageDenialReason(String pageId) {
+    if (nonScoutingToolPages.contains(pageId)) return PageDenial.personal;
+    if (pageId == matchPredictionsPage ||
+        pageId == 'prediction-leaderboard' ||
+        agentPages.contains(pageId)) {
+      return PageDenial.feature;
+    }
+    if (superAdminOnlyPages.contains(pageId)) return PageDenial.superadmin;
+    final role = (_currentUser?.role ?? 'SCOUT').toUpperCase();
+    if (role != 'ADMIN' &&
+        role != 'CUSTOM' &&
+        adminOnlyBasePages.contains(pageId)) {
+      return PageDenial.admin;
+    }
+    if (pageId == 'chat' && _currentSettings?.chatEnabled == false) {
+      return PageDenial.feature;
+    }
+    return PageDenial.role;
   }
 
   bool hasPageAccess(String pageId) {
@@ -6759,6 +6868,71 @@ class ApiService {
     } catch (_) {
       _updateOnlineState(false);
       return false;
+    }
+  }
+
+  /// Reports a message to the team's admins. [reason] is one of the server's ChatReportService.REASONS.
+  Future<bool> reportChatMessage(String messageId, String reason, String details) async {
+    if (!_isOnline) return false;
+    try {
+      final response = await http.post(
+        Uri.parse('$_currentServerUrl/api/chat/messages/$messageId/report'),
+        headers: _headers,
+        body: jsonEncode({'reason': reason, 'details': details}),
+      );
+      return response.statusCode == 200;
+    } catch (_) {
+      _updateOnlineState(false);
+      return false;
+    }
+  }
+
+  /// Open chat reports this admin may review. The server leaves out reports about the admin's own messages.
+  Future<ApiResponse<List<Map<String, dynamic>>>> fetchChatReports() async {
+    try {
+      final response = await http.get(Uri.parse('$_currentServerUrl/api/chat/reports'), headers: _headers);
+      _checkResponse(response);
+      if (response.statusCode == 200) {
+        return ApiResponse.success((jsonDecode(utf8.decode(response.bodyBytes)) as List).cast<Map<String, dynamic>>());
+      }
+      return ApiResponse.fromHttpResponse(response, defaultErrorMessage: "Reports couldn't be loaded.");
+    } catch (_) {
+      return const ApiResponse.error(message: "Reports couldn't be loaded.");
+    }
+  }
+
+  /// Hides a message from everyone but admins, or shows it again.
+  Future<ApiResponse<void>> setChatMessageHidden(String messageId, bool hidden) async {
+    const failed = "That didn't save. Check your connection and try again.";
+    try {
+      final response = await http.put(
+        Uri.parse('$_currentServerUrl/api/chat/messages/$messageId/hidden'),
+        headers: _headers,
+        body: jsonEncode({'hidden': hidden}),
+      );
+      _checkResponse(response);
+      if (response.statusCode == 200) return const ApiResponse.success(null);
+      return ApiResponse.fromHttpResponse(response, defaultErrorMessage: failed);
+    } catch (_) {
+      return const ApiResponse.error(message: failed);
+    }
+  }
+
+  /// Closes a report. [newContent] replaces the message's text first, [hideMessage] hides it from non-admins and
+  /// [deleteMessage] removes it.
+  Future<ApiResponse<void>> resolveChatReport(String reportId, {bool deleteMessage = false, bool hideMessage = false, String? newContent}) async {
+    const failed = "That didn't save. Check your connection and try again.";
+    try {
+      final response = await http.post(
+        Uri.parse('$_currentServerUrl/api/chat/reports/$reportId/resolve'),
+        headers: _headers,
+        body: jsonEncode({'deleteMessage': deleteMessage, 'hideMessage': hideMessage, if (newContent != null) 'newContent': newContent}),
+      );
+      _checkResponse(response);
+      if (response.statusCode == 200) return const ApiResponse.success(null);
+      return ApiResponse.fromHttpResponse(response, defaultErrorMessage: failed);
+    } catch (_) {
+      return const ApiResponse.error(message: failed);
     }
   }
 

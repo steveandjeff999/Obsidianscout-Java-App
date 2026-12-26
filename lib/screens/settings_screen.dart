@@ -19,6 +19,7 @@ import '../services/net/link_quality.dart';
 import '../theme/obsidian_ui_theme.dart';
 import '../widgets/adaptive_setting_row.dart';
 import '../widgets/obsidian_glass_card.dart';
+import '../widgets/terms_gate.dart';
 import '../widgets/obsidian_user_avatar.dart';
 import 'gamepad_settings_screen.dart';
 import 'theme_editor_screen.dart';
@@ -3571,6 +3572,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     )),
                   ],
                 ),
+                LegalLinks(serverUrl: () => widget.apiService.currentServerUrl),
               ],
             ),
           ),

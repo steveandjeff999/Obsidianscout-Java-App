@@ -7,6 +7,8 @@ class ChatMessageModel {
   final String? profilePicture;
   final Map<String, List<String>> reactions;
   final bool isEdited;
+  /// Hidden by an admin. Only admins ever get such a message.
+  final bool isHidden;
   final String? updatedAt;
 
   ChatMessageModel({
@@ -18,6 +20,7 @@ class ChatMessageModel {
     this.profilePicture,
     required this.reactions,
     this.isEdited = false,
+    this.isHidden = false,
     this.updatedAt,
   });
 
@@ -42,6 +45,7 @@ class ChatMessageModel {
       profilePicture: json['profilePicture']?.toString(),
       reactions: parsedReactions,
       isEdited: json['isEdited'] == true,
+      isHidden: json['isHidden'] == true,
       updatedAt: json['updatedAt']?.toString(),
     );
   }
@@ -55,6 +59,7 @@ class ChatMessageModel {
         'profilePicture': profilePicture,
         'reactions': reactions,
         'isEdited': isEdited,
+        'isHidden': isHidden,
         'updatedAt': updatedAt,
       };
 }

@@ -63,6 +63,8 @@ import '../screens/assistant_features_screen.dart';
 import '../screens/assistant_screen.dart';
 import '../screens/automations_screen.dart';
 import '../screens/my_stats_screen.dart';
+import '../screens/playoff_bracket_screen.dart';
+import '../screens/match_briefing_screen.dart';
 
 class MatchScoutParams {
   final String? matchKey;
@@ -109,7 +111,7 @@ class ShellScreenRegistry {
   ShellScreenRegistry._();
 
   /// Total number of shell screens (indices 0 to [screenCount] - 1).
-  static const int screenCount = 63;
+  static const int screenCount = 65;
 
   static const List<String> titleKeys = [
     'nav.dashboard',
@@ -175,6 +177,8 @@ class ShellScreenRegistry {
     'nav.agent_review',
     'nav.automations',
     'nav.assistant_features',
+    'nav.playoff_bracket',
+    'nav.match_briefing',
   ];
 
   static const List<String> subtitleKeys = [
@@ -241,6 +245,8 @@ class ShellScreenRegistry {
     'subtitle.agent_review',
     'subtitle.automations',
     'subtitle.assistant_features',
+    'subtitle.playoff_bracket',
+    'subtitle.match_briefing',
   ];
 
   static String getTitleKey(int index) {
@@ -385,6 +391,10 @@ class ShellScreenRegistry {
         return 'automations';
       case 62:
         return 'assistant-features';
+      case 63:
+        return 'playoff-bracket';
+      case 64:
+        return 'match-briefing';
       default:
         return 'dashboard';
     }
@@ -537,6 +547,10 @@ class ShellScreenRegistry {
         return Icons.bolt_rounded;
       case 62:
         return Icons.checklist_rounded;
+      case 63:
+        return Icons.account_tree_rounded;
+      case 64:
+        return Icons.assignment_ind_rounded;
       default:
         return Icons.dashboard_rounded;
     }
@@ -686,6 +700,10 @@ class ShellScreenRegistry {
         return context.tr('nav.automations', 'Automations');
       case 62:
         return context.tr('nav.assistant_features', 'Assistant Features');
+      case 63:
+        return context.tr('nav.playoff_bracket', 'Playoff Bracket');
+      case 64:
+        return context.tr('nav.match_briefing', 'Match Briefing');
       default:
         return 'Dashboard';
     }
@@ -1203,6 +1221,18 @@ class ShellScreenRegistry {
           isBarsVisible: isBarsVisible,
           onOpenAssistant: () => onNavigateScreen(58),
           onOpenReviews: () => onNavigateScreen(60),
+        );
+      case 63:
+        return PlayoffBracketScreen(
+          apiService: apiService,
+          isVisible: isTabActive && currentIndex == 63,
+          isBarsVisible: isBarsVisible,
+        );
+      case 64:
+        return MatchBriefingScreen(
+          apiService: apiService,
+          isVisible: isTabActive && currentIndex == 64,
+          isBarsVisible: isBarsVisible,
         );
       default:
         return DashboardScreen(

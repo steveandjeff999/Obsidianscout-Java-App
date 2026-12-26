@@ -1021,62 +1021,23 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
     }
   }
 
-  Future<void> _confirmAndResetForm() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) {
-        final surfaceColor = ObsidianUITheme.getSurfaceColor(ctx);
-        final primaryTextColor = ObsidianUITheme.getPrimaryTextColor(ctx);
-        final secondaryTextColor = ObsidianUITheme.getSecondaryTextColor(ctx);
-
-        final titleText = ctx.tr('scout.clear_form');
-        final displayTitle = (titleText == 'scout.clear_form' || titleText == 'scout.clear') ? 'Clear form' : titleText;
-        final msgText = ctx.tr('scout.confirm_clear');
-        final displayMsg = (msgText == 'scout.confirm_clear') ? 'Are you sure you want to clear the form? All entered data will be reset.' : msgText;
-
-        return AlertDialog(
-          backgroundColor: surfaceColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ObsidianTokens.radius)),
-          title: Row(
-            children: [
-              const Icon(Icons.warning_amber_rounded, color: ObsidianUITheme.warningOrange, size: 28.0),
-              const SizedBox(width: 10.0),
-              Expanded(
-                child: Text(
-                  displayTitle,
-                  style: TextStyle(fontSize: 18.0, fontWeight: FontWeight.bold, color: primaryTextColor),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            displayMsg,
-            style: TextStyle(fontSize: 14.0, color: secondaryTextColor),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(
-                ctx.tr('events.cancel'),
-                style: TextStyle(color: ObsidianUITheme.getTertiaryTextColor(ctx)),
-              ),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: ObsidianUITheme.errorRed),
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(
-                ctx.tr('graphs.clear_all'),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirmed == true) {
-      _resetForm();
-    }
+  /// Clears the form straight away, with a few seconds to undo it.
+  void _clearWithUndo() {
+    final before = Map<String, dynamic>.of(_formData);
+    final team = _selectedTeam, match = _selectedMatch;
+    _resetForm();
+    ObsidianFeedback.showUndo(context, message: context.tr('dialog.form_cleared', 'Form cleared'), onUndo: () {
+      if (!mounted) return;
+      if (_selectedTeam?.teamNumber != team?.teamNumber || _selectedMatch?.matchKey != match?.matchKey) {
+        ObsidianFeedback.showWarning(context, message: context.tr('dialog.undo_moved_on', 'You have moved to another entry, so the form was not restored.'));
+        return;
+      }
+      setState(() {
+        _formData
+          ..clear()
+          ..addAll(before);
+      });
+    });
   }
 
   void _resetForm() {
@@ -1255,7 +1216,7 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
         break;
 
       case GamepadActionType.clearForm:
-        _resetForm();
+        _clearWithUndo();
         break;
     }
   }
@@ -2283,7 +2244,7 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
                                 child: ObsidianGlassCard(
                                   onTap: () {
                                     HapticFeedback.mediumImpact();
-                                    _confirmAndResetForm();
+                                    _clearWithUndo();
                                   },
                                   child: Center(
                                     child: Row(
@@ -2547,7 +2508,7 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
                     child: ObsidianGlassCard(
                       onTap: () {
                         HapticFeedback.mediumImpact();
-                        _confirmAndResetForm();
+                        _clearWithUndo();
                       },
                       child: Center(
                         child: Row(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/obsidian_tokens.dart';
 import '../models/config_models.dart';
 import '../models/gamepad_models.dart';
@@ -1434,6 +1435,11 @@ class _GamepadSettingsScreenState extends State<GamepadSettingsScreen> {
   void _deleteBinding(GamepadProfile activeProfile, GamepadBinding binding) {
     final updatedList = activeProfile.bindings.where((b) => b.id != binding.id).toList();
     _gamepadService.saveProfile(activeProfile.copyWith(bindings: updatedList));
+    ObsidianFeedback.showUndo(context, message: context.tr('gamepad.binding_deleted', 'Binding deleted'), onUndo: () {
+      final now = _gamepadService.profiles.where((p) => p.id == activeProfile.id).firstOrNull;
+      if (now == null || now.bindings.any((b) => b.id == binding.id)) return;
+      _gamepadService.saveProfile(now.copyWith(bindings: [...now.bindings, binding]));
+    });
   }
 
   // ==========================================

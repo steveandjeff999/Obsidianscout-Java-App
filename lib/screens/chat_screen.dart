@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../theme/obsidian_tokens.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import '../models/chat_models.dart';
 import '../services/api_service.dart';
 import '../theme/obsidian_ui_theme.dart';
+import '../widgets/chat_reports_dialog.dart';
 import '../widgets/obsidian_user_avatar.dart';
 import '../services/net/adaptive_timer.dart';
 
@@ -159,13 +161,16 @@ class _ChatScreenState extends State<ChatScreen> {
 
     if (!mounted) return;
 
-    final bool countChanged = _messages.length != msgs.length;
-    final bool lastMsgChanged = _messages.isNotEmpty && msgs.isNotEmpty &&
-        (_messages.last.id != msgs.last.id ||
-         _messages.last.content != msgs.last.content ||
-         _messages.last.reactions.length != msgs.last.reactions.length);
+    String state(ChatMessageModel m) => '${m.id}|${m.content}|${m.updatedAt}|${m.isHidden}|${m.reactions}';
+    final bool messagesChanged = !listEquals(_messages.map(state).toList(), msgs.map(state).toList());
 
-    if (countChanged || lastMsgChanged || scrollToBottom || _groupUnreads.length != unreads.length) {
+    String unread(ChatGroupUnreadModel u) => '${u.unreadCount}|${u.mentionCount}';
+    final bool unreadsChanged = !mapEquals(
+      _groupUnreads.map((group, u) => MapEntry(group, unread(u))),
+      unreads.map((group, u) => MapEntry(group, unread(u))),
+    );
+
+    if (messagesChanged || scrollToBottom || unreadsChanged) {
       setState(() {
         _groupUnreads = unreads;
         _messages = msgs;
@@ -897,6 +902,27 @@ class _ChatScreenState extends State<ChatScreen> {
                     _showEditMessageDialog(context, msg);
                   },
                 ),
+              if (!isMe)
+                ListTile(
+                  leading: Icon(Icons.flag_outlined, color: secondaryTextColor),
+                  title: Text(context.tr('chat.report_title', 'Report this message'), style: TextStyle(color: primaryTextColor)),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _reportMessage(msg);
+                  },
+                ),
+              if (widget.apiService.isAdmin && !(isMe && msg.isHidden))
+                ListTile(
+                  leading: Icon(msg.isHidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: secondaryTextColor),
+                  title: Text(
+                    msg.isHidden ? context.tr('chat.unhide', 'Show to everyone') : context.tr('chat.hide', 'Hide from non-admins'),
+                    style: TextStyle(color: primaryTextColor),
+                  ),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _toggleHidden(msg);
+                  },
+                ),
               ListTile(
                 leading: const Icon(Icons.delete_outline_rounded, color: ObsidianUITheme.errorRed),
                 title: Text(context.tr('chat.delete_message'), style: const TextStyle(color: ObsidianUITheme.errorRed)),
@@ -910,6 +936,41 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _reportMessage(ChatMessageModel msg) async {
+    final report = await showDialog<({String reason, String details})>(
+      context: context,
+      builder: (_) => const _ReportMessageDialog(),
+    );
+    if (report == null || !mounted) return;
+    final sent = await widget.apiService.reportChatMessage(msg.id, report.reason, report.details);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          sent
+              ? context.tr('chat.report_sent', 'Report sent. Thank you.')
+              : context.tr('chat.report_failed', "The report wasn't sent. Try again."),
+        ),
+        backgroundColor: sent ? ObsidianUITheme.successGreen : ObsidianUITheme.errorRed,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _toggleHidden(ChatMessageModel msg) async {
+    final result = await widget.apiService.setChatMessageHidden(msg.id, !msg.isHidden);
+    if (!mounted) return;
+    if (result.isSuccess) return _loadMessagesAndUnreads(scrollToBottom: false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(result.message ?? ''), backgroundColor: ObsidianUITheme.errorRed, behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  Future<void> _reviewReports() async {
+    await showDialog<void>(context: context, builder: (_) => ChatReportsDialog(apiService: widget.apiService));
+    if (mounted && _isChatEnabled) await _loadMessagesAndUnreads(scrollToBottom: false);
   }
 
   void _showEditMessageDialog(BuildContext context, ChatMessageModel msg) {
@@ -1063,6 +1124,14 @@ class _ChatScreenState extends State<ChatScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 14, color: secondaryTextColor),
                 ),
+                // Reports can come from before chat was switched off, or from another team.
+                if (widget.apiService.isAdmin)
+                  TextButton.icon(
+                    key: const Key('chat-reports'),
+                    onPressed: _reviewReports,
+                    icon: const Icon(Icons.flag_outlined),
+                    label: Text(context.tr('chat.reports', 'Reported messages')),
+                  ),
               ],
             ),
           ),
@@ -1226,6 +1295,13 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
                 if (_currentUserRole?.toUpperCase() == 'ADMIN' || _currentUserRole?.toUpperCase() == 'SUPERADMIN')
                   IconButton(
+                    key: const Key('chat-reports'),
+                    icon: Icon(Icons.flag_outlined, color: ObsidianUITheme.primaryAccent, size: 22),
+                    tooltip: context.tr('chat.reports', 'Reported messages'),
+                    onPressed: _reviewReports,
+                  ),
+                if (_currentUserRole?.toUpperCase() == 'ADMIN' || _currentUserRole?.toUpperCase() == 'SUPERADMIN')
+                  IconButton(
                     icon: Icon(Icons.settings_outlined, color: ObsidianUITheme.primaryAccent, size: 22),
                     tooltip: context.tr('chat.channel_settings'),
                     onPressed: () => _showChannelSettingsModal(context, _currentGroup),
@@ -1318,6 +1394,13 @@ class _ChatScreenState extends State<ChatScreen> {
                                             _formatTimestamp(msg.createdAt),
                                             style: TextStyle(fontSize: 10, color: faintTextColor),
                                           ),
+                                          if (msg.isHidden) ...[
+                                            const SizedBox(width: 4),
+                                            Tooltip(
+                                              message: context.tr('chat.hidden', '(only admins can see this)'),
+                                              child: Icon(Icons.visibility_off_outlined, size: 14, color: faintTextColor),
+                                            ),
+                                          ],
                                           if (msg.isEdited) ...[
                                             const SizedBox(width: 4),
                                             Text(
@@ -1509,6 +1592,89 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Asks why a message is being reported. Closes with null when cancelled.
+class _ReportMessageDialog extends StatefulWidget {
+  const _ReportMessageDialog();
+
+  @override
+  State<_ReportMessageDialog> createState() => _ReportMessageDialogState();
+}
+
+class _ReportMessageDialogState extends State<_ReportMessageDialog> {
+  static const _reasons = {
+    'harassment': 'Bullying or harassment',
+    'inappropriate': 'Inappropriate content',
+    'safety': 'Someone may be unsafe',
+    'spam': 'Spam',
+    'other': 'Something else',
+  };
+
+  final _details = TextEditingController();
+  String _reason = 'harassment';
+
+  @override
+  void dispose() {
+    _details.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final surfaceColor = ObsidianUITheme.getSurfaceColor(context);
+    final textColor = ObsidianUITheme.getPrimaryTextColor(context);
+    return AlertDialog(
+      backgroundColor: surfaceColor,
+      scrollable: true,
+      title: Text(context.tr('chat.report_title', 'Report this message'), style: TextStyle(color: textColor)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            context.tr(
+              'chat.report_intro',
+              "Your team's admins and the people who run this site will see the message, your name and your reason. If someone is in danger, call emergency services and tell a trusted adult now.",
+            ),
+            style: TextStyle(color: textColor),
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            initialValue: _reason,
+            isExpanded: true,
+            dropdownColor: surfaceColor,
+            style: TextStyle(color: textColor),
+            decoration: InputDecoration(labelText: context.tr('chat.report_reason', 'Reason')),
+            items: [
+              for (final entry in _reasons.entries)
+                DropdownMenuItem(value: entry.key, child: Text(context.tr('chat.report_reason_${entry.key}', entry.value))),
+            ],
+            onChanged: (reason) => setState(() => _reason = reason ?? _reason),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _details,
+            maxLength: 1000,
+            minLines: 1,
+            maxLines: 4,
+            style: TextStyle(color: textColor),
+            decoration: InputDecoration(labelText: context.tr('chat.report_details', 'Details (optional)')),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.tr('common.cancel', 'Cancel')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop((reason: _reason, details: _details.text.trim())),
+          child: Text(context.tr('chat.report_send', 'Send report')),
+        ),
+      ],
     );
   }
 }

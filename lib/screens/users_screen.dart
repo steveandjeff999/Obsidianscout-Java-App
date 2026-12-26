@@ -2,6 +2,7 @@ import '../services/user_export_service.dart';
 import 'dart:async';
 import '../theme/obsidian_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../widgets/obsidian_page_header.dart';
 import 'package:image_picker/image_picker.dart';
 import '../l10n/app_localizations.dart';
@@ -759,6 +760,12 @@ class _UsersScreenState extends State<UsersScreen> {
                 _buildCreateUserCard(isDesktop),
                 const SizedBox(height: 16),
 
+                // Only admins decide who joins the team; custom users who manage accounts don't get codes.
+                if (widget.apiService.currentUser?.isAdmin ?? false) ...[
+                  _buildCodesCard(),
+                  const SizedBox(height: 16),
+                ],
+
                 // Search & Filter Controls Card
                 _buildFilterBar(isDesktop),
                 const SizedBox(height: 16),
@@ -950,7 +957,7 @@ class _UsersScreenState extends State<UsersScreen> {
                           Expanded(
                             child: Padding(
                               padding: const EdgeInsets.only(top: 24),
-                              child: _buildCreateSubmitButton(),
+                              child: _buildCreateUserButton(),
                             ),
                           ),
                         ],
@@ -960,7 +967,7 @@ class _UsersScreenState extends State<UsersScreen> {
                       const SizedBox(height: 12),
                       _buildRoleDropdown(),
                       const SizedBox(height: 16),
-                      _buildCreateSubmitButton(),
+                      _buildCreateUserButton(),
                     ],
                     if (_createRole == 'CUSTOM') ...[
                       const SizedBox(height: 16),
@@ -1165,7 +1172,141 @@ class _UsersScreenState extends State<UsersScreen> {
     );
   }
 
-  Widget _buildCreateSubmitButton() {
+  /// Makes a one-time code that lets someone sign up themselves, with a role picked here, and shows it.
+  Future<void> _createAdminCode() async {
+    final caller = widget.apiService.currentUser;
+    final choice = await showDialog<({String role, int team, String program})>(
+      context: context,
+      builder: (_) => _SignUpCodeDialog(
+        team: caller?.teamNumber,
+        program: caller?.program ?? widget.apiService.currentProgram,
+        canPickTeam: _isSuperAdmin,
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final (:role, :team, :program) = choice;
+    final result = await widget.apiService.createAdminApprovalCode(teamNumber: team, program: program, role: role);
+    if (!mounted) return;
+    final code = result.data;
+    if (!result.success || code == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message ?? context.tr('users.admin_code_failed', "The code couldn't be created. Try again.")),
+          backgroundColor: ObsidianUITheme.errorRed,
+        ),
+      );
+      return;
+    }
+    await _showCode(
+      code,
+      title: context.tr('users.admin_code_for', '{role} code for {program} team {team}:').replaceAll('{role}', _SignUpCodeDialog.roleLabel(context, role)).replaceAll('{program}', program).replaceAll('{team}', '$team'),
+      note: _signUpCodeNote,
+    );
+  }
+
+  /// Makes a one-time code for someone who was blocked by the age check by mistake, and shows it.
+  Future<void> _createReactivationCode() async {
+    final result = await widget.apiService.createReactivationCode();
+    if (!mounted) return;
+    final code = result.data;
+    if (!result.success || code == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message ?? context.tr('users.admin_code_failed', "The code couldn't be created. Try again.")),
+          backgroundColor: ObsidianUITheme.errorRed,
+        ),
+      );
+      return;
+    }
+    await _showCode(
+      code,
+      title: context.tr('users.age_code_label', 'Reactivation code:'),
+      note: _reactivationCodeNote,
+    );
+  }
+
+  Future<void> _showCode(String code, {required String title, required String note}) {
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SelectableText(code, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            Text(note),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Clipboard.setData(ClipboardData(text: code)),
+            child: Text(MaterialLocalizations.of(ctx).copyButtonLabel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(MaterialLocalizations.of(ctx).closeButtonLabel),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// One-time codes: letting someone sign up, and for superadmins lifting an age block.
+  Widget _buildCodesCard() {
+    final textColor = ObsidianUITheme.getPrimaryTextColor(context);
+    final noteStyle = TextStyle(fontSize: 12, color: ObsidianUITheme.getSecondaryTextColor(context));
+    List<Widget> section(String title, String note, String action, IconData icon, VoidCallback onPressed) => [
+          Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textColor)),
+          const SizedBox(height: 4),
+          Text(note, style: noteStyle),
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton.icon(onPressed: onPressed, icon: Icon(icon, size: 18), label: Text(action)),
+          ),
+        ];
+    return ObsidianGlassCard(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ...section(
+              context.tr('users.admin_code_title', 'Let someone sign up'),
+              _signUpCodeNote,
+              context.tr('users.admin_code_create', 'Create approval code'),
+              Icons.key_outlined,
+              _createAdminCode,
+            ),
+            if (_isSuperAdmin) ...[
+              const SizedBox(height: 20),
+              ...section(
+                context.tr('users.age_code_title', 'Reactivate someone blocked by the age check'),
+                _reactivationCodeNote,
+                context.tr('users.age_code_create', 'Create reactivation code'),
+                Icons.lock_open_outlined,
+                _createReactivationCode,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  String get _signUpCodeNote => context.tr(
+        'users.admin_code_note',
+        'Anyone joining a team that has an admin needs a code to create their own account. Each code works for one person and one role, for 24 hours. Only give codes to people you know. Be extra careful with admin codes: admins can see and change everything on your team.',
+      );
+
+  String get _reactivationCodeNote => context.tr(
+        'users.age_code_note',
+        "Anyone who picks an age under 13 is blocked on that device for 24 hours. If they picked it by mistake, send them a code to enter there. Each code works once, for 24 hours. Only give one to someone you've confirmed is 13 or older.",
+      );
+
+  Widget _buildCreateUserButton() {
     return SizedBox(
       width: double.infinity,
       height: 46,
@@ -1693,5 +1834,93 @@ class _UsersScreenState extends State<UsersScreen> {
     } catch (_) {
       return raw;
     }
+  }
+}
+
+/// Picks the role for a sign-up code, and for superadmins the team and program too.
+class _SignUpCodeDialog extends StatefulWidget {
+  final int? team;
+  final String program;
+  final bool canPickTeam;
+
+  const _SignUpCodeDialog({required this.team, required this.program, required this.canPickTeam});
+
+  static String roleLabel(BuildContext context, String role) => switch (role) {
+        'ADMIN' => context.tr('config.self_register_role_admin', 'Admin'),
+        'ANALYTICS' => context.tr('config.self_register_role_analytics', 'Analytics'),
+        _ => context.tr('config.self_register_role_scout', 'Scout'),
+      };
+
+  @override
+  State<_SignUpCodeDialog> createState() => _SignUpCodeDialogState();
+}
+
+class _SignUpCodeDialogState extends State<_SignUpCodeDialog> {
+  final _team = TextEditingController();
+  late String _program = widget.program.toUpperCase() == 'FTC' ? 'FTC' : 'FRC';
+  String _role = 'SCOUT';
+  bool _teamMissing = false;
+
+  @override
+  void dispose() {
+    _team.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final team = widget.canPickTeam ? int.tryParse(_team.text.trim()) : widget.team;
+    if (team == null || team <= 0) {
+      setState(() => _teamMissing = true);
+      return;
+    }
+    Navigator.of(context).pop((role: _role, team: team, program: _program));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      title: Text(context.tr('users.admin_code_title', 'Let someone sign up')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.canPickTeam) ...[
+            TextField(
+              key: const Key('code-team'),
+              controller: _team,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: context.tr('login.team_number', 'Team Number'),
+                errorText: _teamMissing ? context.tr('users.code_team_missing', 'Enter a valid team number') : null,
+              ),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: const Key('code-program'),
+              initialValue: _program,
+              decoration: InputDecoration(labelText: context.tr('login.program', 'Program')),
+              items: [for (final program in ['FRC', 'FTC']) DropdownMenuItem(value: program, child: Text(program))],
+              onChanged: (value) => _program = value ?? _program,
+            ),
+            const SizedBox(height: 12),
+          ],
+          DropdownButtonFormField<String>(
+            key: const Key('code-role'),
+            initialValue: _role,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: context.tr('users.admin_code_role', 'Role for the new account')),
+            items: [
+              for (final role in ['SCOUT', 'ANALYTICS', 'ADMIN'])
+                DropdownMenuItem(value: role, child: Text(_SignUpCodeDialog.roleLabel(context, role))),
+            ],
+            onChanged: (value) => _role = value ?? _role,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.tr('common.cancel', 'Cancel'))),
+        FilledButton(onPressed: _submit, child: Text(context.tr('users.admin_code_create', 'Create approval code'))),
+      ],
+    );
   }
 }

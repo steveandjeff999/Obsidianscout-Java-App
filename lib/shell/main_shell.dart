@@ -1,3 +1,5 @@
+import '../widgets/undoable_delete.dart';
+import '../widgets/access_notice.dart';
 import '../widgets/ported_page_kit.dart';
 import '../services/user_export_service.dart';
 import 'dart:async';
@@ -32,6 +34,7 @@ import '../theme/obsidian_responsive.dart';
 import '../theme/obsidian_tokens.dart';
 import '../theme/obsidian_ui_theme.dart';
 import '../widgets/slack_banner_overlay.dart';
+import '../widgets/terms_gate.dart';
 import '../widgets/app_update_dialog.dart';
 import '../widgets/obsidian_account_switcher.dart';
 import '../widgets/obsidian_banner_widget.dart';
@@ -201,6 +204,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   bool _isCheckingLaunchLock = true;
   bool _isLaunchLocked = false;
+  bool _termsGateOpen = false;
   bool _isUnlocking = false;
   bool _forcePasswordOnLogin = false;
 
@@ -211,9 +215,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   SavedAccount? _addAccountPrefill;
   bool _isSwitchingAccount = false;
 
+  /// Where to go back to after signing in again, when the server ended the session.
+  int? _returnToIndex;
+
+  void _explainNoAccess(int index) => showAccessNotice(context, widget.apiService,
+      pageId: ShellScreenRegistry.getPageIdForIndex(index), pageName: ShellScreenRegistry.getScreenDisplayName(context, index));
+
   void _openNewTab([int initialIndex = 0]) {
     final pageId = ShellScreenRegistry.getPageIdForIndex(initialIndex);
     if (!widget.apiService.hasPageAccess(pageId)) {
+      _explainNoAccess(initialIndex);
       initialIndex = 0;
     }
     final newId = 'tab_${_tabCounter++}';
@@ -351,9 +362,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     });
 
     _sessionRevokedSub = widget.apiService.onSessionRevoked.listen((reason) {
+      UndoableDelete.cancelAll(reason);
       if (!mounted) return;
       _wsNotificationService?.dispose();
       _wsNotificationService = null;
+      if (_isAuthenticated && _currentIndex != 0) _returnToIndex = _currentIndex;
       setState(() {
         _isAuthenticated = false;
         _currentIndex = 0;
@@ -384,6 +397,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _checkForAppUpdate();
 
     widget.apiService.permissionsNotifier.addListener(_onPermissionsChanged);
+    widget.apiService.termsRequiredNotifier.addListener(_onTermsRequiredChanged);
     widget.apiService.keepScreenOnWhileScoutingNotifier.addListener(_onKeepScreenOnChanged);
     widget.apiService.uiStyleNotifier.addListener(_onUiStyleChanged);
 
@@ -567,6 +581,25 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
+  void _onTermsRequiredChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Asks the signed-in user to accept the terms, once the app is unlocked.
+  Future<void> _showTermsGate() async {
+    if (!mounted || _termsGateOpen || !_isAuthenticated || _isLaunchLocked) return;
+    if (!widget.apiService.termsRequiredNotifier.value) return;
+    _termsGateOpen = true;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => TermsGateDialog(apiService: widget.apiService, onSignOut: _handleLogout),
+    );
+    _termsGateOpen = false;
+    // Another account that still has to accept may have become active while this one closed.
+    if (mounted) setState(() {});
+  }
+
   void _onPermissionsChanged() {
     if (!mounted) return;
     // Match Checklist edits made offline save in the background, even before the screen is opened.
@@ -582,9 +615,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
     final currentPageId = ShellScreenRegistry.getPageIdForIndex(_currentIndex);
     if (!widget.apiService.hasPageAccess(currentPageId)) {
+      final lost = _currentIndex;
       setState(() {
         _currentIndex = 0;
       });
+      if (_isAuthenticated && !_isSwitchingAccount && widget.apiService.currentUser != null) _explainNoAccess(lost);
     } else {
       setState(() {});
     }
@@ -714,6 +749,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void dispose() {
     _deviceStatus.dispose();
     widget.apiService.permissionsNotifier.removeListener(_onPermissionsChanged);
+    widget.apiService.termsRequiredNotifier.removeListener(_onTermsRequiredChanged);
     widget.apiService.keepScreenOnWhileScoutingNotifier.removeListener(_onKeepScreenOnChanged);
     widget.apiService.uiStyleNotifier.removeListener(_onUiStyleChanged);
     if (_wakelockEnabled) WakelockPlus.disable();
@@ -741,26 +777,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     final pageId = ShellScreenRegistry.getPageIdForIndex(index);
     if (!widget.apiService.hasPageAccess(pageId)) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          duration: Duration(seconds: 3),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: ObsidianUITheme.errorRed,
-          content: Row(
-            children: [
-              Icon(Icons.lock_rounded, color: Colors.white, size: 20),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'You do not have access to this page',
-                  style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+      _explainNoAccess(index);
       return;
     }
 
@@ -879,26 +896,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   void _openQrScanner() {
     if (!widget.apiService.hasPageAccess('qr-scanner')) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          duration: Duration(seconds: 3),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: ObsidianUITheme.errorRed,
-          content: Row(
-            children: [
-              Icon(Icons.lock_rounded, color: Colors.white, size: 20),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'You do not have access to QR Scanner',
-                  style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+      showAccessNotice(context, widget.apiService, pageId: 'qr-scanner', pageName: context.tr('nav.qr_scanner', 'QR Scanner'));
       return;
     }
 
@@ -910,6 +908,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Future<void> _handleLogout() async {
+    _returnToIndex = null;
+    await UndoableDelete.flush();
     _wsNotificationService?.dispose();
     _wsNotificationService = null;
     await FcmHelper.unregisterOnLogout(widget.apiService);
@@ -980,6 +980,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Future<void> _switchAccount(SavedAccount account) async {
+    _returnToIndex = null;
+    await UndoableDelete.flush();
+    if (!mounted) return;
     setState(() => _isSwitchingAccount = true);
     _wsNotificationService?.dispose();
     _wsNotificationService = null;
@@ -998,6 +1001,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Future<void> _startAddAccount({SavedAccount? prefill}) async {
+    await UndoableDelete.flush();
     final pending = await widget.apiService.beginAddAccount();
     if (!mounted) return;
     if (pending > 0) {
@@ -1188,6 +1192,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     _syncScoutingWakelock();
+    if (widget.apiService.termsRequiredNotifier.value && !_termsGateOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showTermsGate());
+    }
 
     if (_isCheckingLaunchLock) {
       return Scaffold(
@@ -1235,6 +1242,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           setState(() {
             _isAuthenticated = true;
           });
+          final back = _returnToIndex;
+          _returnToIndex = null;
+          if (back != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && widget.apiService.hasPageAccess(ShellScreenRegistry.getPageIdForIndex(back))) _navigateScreen(back);
+            });
+          }
           _bootstrapFcm();
           _bootstrapWsNotifications();
           HomeWidgetService.instance.requestRefresh();

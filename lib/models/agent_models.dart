@@ -207,6 +207,9 @@ class AiExternalConfig {
   final String keyHint;
   final bool automationDigestEnabled;
 
+  /// Whether the signed-in user has confirmed they are 18 or older. Older servers don't ask, so they count as confirmed.
+  final bool adultConfirmed;
+
   const AiExternalConfig({
     this.configured = false,
     this.provider = '',
@@ -215,6 +218,7 @@ class AiExternalConfig {
     this.model = '',
     this.keyHint = '',
     this.automationDigestEnabled = false,
+    this.adultConfirmed = true,
   });
 
   factory AiExternalConfig.fromJson(Map<String, dynamic> j) => AiExternalConfig(
@@ -225,6 +229,7 @@ class AiExternalConfig {
         model: jsonStr(j['model']),
         keyHint: jsonStr(j['keyHint']),
         automationDigestEnabled: jsonBool(j['automationDigestEnabled']),
+        adultConfirmed: !j.containsKey('adultConfirmed') || jsonBool(j['adultConfirmed']),
       );
 }
 

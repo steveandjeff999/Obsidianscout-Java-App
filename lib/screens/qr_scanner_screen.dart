@@ -982,35 +982,27 @@ class QrScannerScreenState extends State<QrScannerScreen> with WidgetsBindingObs
   }
 
   void _clearQueue() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: ObsidianUITheme.surface,
-        title: const Text('Clear Queue', style: TextStyle(color: Colors.white)),
-        content: const Text('Are you sure you want to clear all scanned items in queue?', style: TextStyle(color: Colors.white70)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              setState(() => _queue.clear());
-              _saveQueue();
-            },
-            child: const Text('Clear All', style: TextStyle(color: ObsidianUITheme.errorRed)),
-          ),
-        ],
-      ),
-    );
+    final before = List.of(_queue);
+    setState(() => _queue.clear());
+    _saveQueue();
+    _offerUndo(context.tr('qr_scanner.queue_cleared', 'Scanner queue cleared'), () => _queue.insertAll(0, before));
+  }
+
+  void _offerUndo(String message, VoidCallback restore) {
+    ObsidianFeedback.showUndo(context, message: message, onUndo: () {
+      if (!mounted) return;
+      setState(restore);
+      _saveQueue();
+    });
   }
 
   void _removeQueueItem(String id) {
-    setState(() {
-      _queue.removeWhere((item) => item.id == id);
-    });
+    final index = _queue.indexWhere((item) => item.id == id);
+    if (index < 0) return;
+    late final ScannedQueueItem item;
+    setState(() => item = _queue.removeAt(index));
     _saveQueue();
+    _offerUndo(context.tr('qr_scanner.item_removed', 'Scan removed'), () => _queue.insert(index.clamp(0, _queue.length), item));
   }
 
   /// Scout history form type ('match', 'pit', 'qual', 'prescout-*') for a scanned QR form type.

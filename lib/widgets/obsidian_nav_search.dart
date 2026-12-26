@@ -37,6 +37,8 @@ const Map<String, List<String>> kPageSearchKeywords = {
   'alliances': ['alliance selection', 'partners', 'captain', 'picks', 'alianzas'],
   'alliance-selection': ['draft board', 'captain board', 'seleccion de alianzas'],
   'pick-list': ['pick list', 'picklist', 'ranking', 'draft order', 'do not pick', 'dnp', 'lista de seleccion'],
+  'playoff-bracket': ['bracket', 'playoffs', 'double elimination', 'finals', 'eliminatorias'],
+  'match-briefing': ['briefing', 'next match', 'drive team', 'partners', 'opponents', 'resumen del partido'],
   'match-planning': ['strategy', 'whiteboard', 'game plan', 'match plan', 'planificacion'],
   'match-checklist': ['pre-match', 'checklist', 'drive team', 'on the field', 'pit crew', 'lista de verificacion'],
   'battery-tracker': ['battery', 'batteries', 'rotation', 'charging', 'pit battery', 'drive team', 'bateria', 'baterias'],

@@ -5,6 +5,9 @@ import '../l10n/app_localizations.dart';
 import '../theme/obsidian_ui_theme.dart';
 import '../widgets/obsidian_glass_card.dart';
 import '../widgets/reset_password_modal.dart';
+import '../widgets/age_block.dart';
+import '../widgets/terms_gate.dart';
+import '../services/age_check.dart';
 import '../services/account_manager_service.dart';
 import '../services/api_service.dart';
 import '../services/auth_storage_service.dart';
@@ -64,6 +67,13 @@ class _LoginScreenState extends State<LoginScreen> {
   String _regRole = 'SCOUT';
   bool _keepMeLoggedIn = true;
   bool _regKeepMeLoggedIn = true;
+
+  // The age never leaves the device.
+  int? _regAge;
+  int _regAgeResetCount = 0;
+  bool _regAgeBlocked = false;
+  bool _regAgreed = false;
+  final TextEditingController _regAdminCodeController = TextEditingController();
 
   bool _isSubmitting = false;
   bool _isSendingForgot = false;
@@ -134,13 +144,15 @@ class _LoginScreenState extends State<LoginScreen> {
         reason: 'Unlock ObsidianScout with your passkey or biometrics',
       );
       if (authenticated) {
+        if (!mounted) return;
         setState(() => _isSubmitting = true);
         final success = await widget.apiService.silentLogin();
+        if (!mounted) return;
         setState(() => _isSubmitting = false);
-        if (success && mounted) {
+        if (success) {
           widget.onLoginSuccess();
           return;
-        } else if (mounted) {
+        } else {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Failed to authenticate with server. Please check your connection.'),
@@ -205,6 +217,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _teamNumberController.dispose();
     _regUsernameController.dispose();
     _regEmailController.dispose();
+    _regAdminCodeController.dispose();
     _regTeamNumberController.dispose();
     _regPasswordController.dispose();
     _regConfirmPasswordController.dispose();
@@ -235,7 +248,7 @@ class _LoginScreenState extends State<LoginScreen> {
       keepMeLoggedIn: _keepMeLoggedIn,
     );
 
-    setState(() => _isSubmitting = false);
+    if (mounted) setState(() => _isSubmitting = false);
 
     if (mounted) {
       if (success && widget.addAccountMode) {
@@ -317,6 +330,22 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
+    final age = _regAge;
+    if (age == null) return;
+    final oldEnough = await AgeCheck.passes(AgeCheck.signup, age);
+    if (!mounted) return;
+    setState(() => _regAgeBlocked = !oldEnough);
+    if (!oldEnough) return;
+    if (!_regAgreed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.tr('register.terms_required', 'Please agree to the Terms of Service and Privacy Policy')),
+          backgroundColor: ObsidianUITheme.warningOrange,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isSubmitting = true);
 
     await widget.apiService.setServerUrl(_serverUrlController.text.trim());
@@ -329,9 +358,10 @@ class _LoginScreenState extends State<LoginScreen> {
       email: _regEmailController.text.trim(),
       role: _regRole,
       keepMeLoggedIn: _regKeepMeLoggedIn,
+      adminApprovalCode: _regAdminCodeController.text.trim(),
     );
 
-    setState(() => _isSubmitting = false);
+    if (mounted) setState(() => _isSubmitting = false);
 
     if (mounted) {
       if (response.success) {
@@ -366,6 +396,15 @@ class _LoginScreenState extends State<LoginScreen> {
           SnackBar(
             content: Text(errorMsg),
             backgroundColor: ObsidianUITheme.errorRed,
+            // The team has an admin, but this person may not be able to reach them.
+            duration: Duration(seconds: response.errorCode == 'ADMIN_APPROVAL_NEEDED' ? 12 : 4),
+            action: response.errorCode == 'ADMIN_APPROVAL_NEEDED'
+                ? SnackBarAction(
+                    label: context.tr('login.contact_us', 'Contact Us'),
+                    textColor: Colors.white,
+                    onPressed: () => openLegalPage(_serverUrlController.text, 'contact'),
+                  )
+                : null,
           ),
         );
       }
@@ -395,7 +434,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     }
 
-    setState(() => _isSendingForgot = false);
+    if (mounted) setState(() => _isSendingForgot = false);
 
     if (mounted) {
       if (response.success) {
@@ -893,6 +932,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ],
                 ],
+                const SizedBox(height: 8.0),
+                LegalLinks(serverUrl: () => _serverUrlController.text),
               ],
             ),
           ),
@@ -1109,6 +1150,26 @@ class _LoginScreenState extends State<LoginScreen> {
             },
           ),
           const SizedBox(height: 12.0),
+          TextField(
+            key: const Key('register-admin-code'),
+            controller: _regAdminCodeController,
+            autocorrect: false,
+            textCapitalization: TextCapitalization.characters,
+            style: TextStyle(color: primaryTextColor),
+            decoration: InputDecoration(
+              labelText: context.tr('register.admin_code', 'Approval code'),
+              labelStyle: TextStyle(color: secondaryTextColor),
+              prefixIcon: Icon(Icons.key_outlined, color: secondaryTextColor),
+              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: borderColor)),
+              helperText: context.tr(
+                'register.admin_code_note',
+                'Needed if the team already has an admin. They can create one on the Users page.',
+              ),
+              helperMaxLines: 3,
+              helperStyle: TextStyle(color: secondaryTextColor),
+            ),
+          ),
+          const SizedBox(height: 12.0),
           TextFormField(
             controller: _regPasswordController,
             obscureText: true,
@@ -1149,6 +1210,59 @@ class _LoginScreenState extends State<LoginScreen> {
               onChanged: (val) => setState(() => _regKeepMeLoggedIn = val ?? true),
             ),
           ),
+          KeyedSubtree(
+            key: ValueKey('register-age-$_regAgeResetCount'),
+            child: DropdownButtonFormField<int>(
+              key: const Key('register-age'),
+              initialValue: _regAge,
+              isExpanded: true,
+              dropdownColor: surfaceColor,
+              style: TextStyle(color: primaryTextColor),
+              decoration: InputDecoration(
+                labelText: context.tr('register.age', 'Your age'),
+                labelStyle: TextStyle(color: secondaryTextColor),
+                prefixIcon: Icon(Icons.cake_outlined, color: secondaryTextColor),
+                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: borderColor)),
+                helperText: context.tr(
+                  'register.age_note',
+                  "Your age stays on this device. It is not sent to or stored on our servers, and is only used to follow children's privacy laws.",
+                ),
+                helperMaxLines: 5,
+                helperStyle: TextStyle(color: secondaryTextColor),
+              ),
+              items: ageMenuItems(context),
+              onChanged: (age) => setState(() => _regAge = age),
+              validator: (age) => age == null ? context.tr('register.age_select', 'Select your age') : null,
+            ),
+          ),
+          const SizedBox(height: 8.0),
+          Material(
+            color: Colors.transparent,
+            child: CheckboxListTile(
+              key: const Key('register-terms'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.tr('register.agree', 'I agree to the Terms of Service and Privacy Policy'), style: TextStyle(color: secondaryTextColor, fontSize: 14.0)),
+              value: _regAgreed,
+              activeColor: ObsidianUITheme.secondaryAccent,
+              onChanged: (val) => setState(() => _regAgreed = val ?? false),
+            ),
+          ),
+          if (_regAgeBlocked)
+            AgeBlockHelp(
+              apiService: widget.apiService,
+              scope: AgeCheck.signup,
+              message: context.tr(
+                'register.age_blocked',
+                "This account can't be created because it would violate our Terms of Service.",
+              ),
+              serverUrl: () => _serverUrlController.text.trim(),
+              // The age that was refused must not be sent again: it would block the device and waste the one-time code.
+              onCleared: () => setState(() {
+                _regAgeBlocked = false;
+                _regAge = null;
+                _regAgeResetCount++;
+              }),
+            ),
         ],
       ),
     );

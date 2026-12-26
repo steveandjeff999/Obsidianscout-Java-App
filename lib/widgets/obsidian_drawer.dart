@@ -336,6 +336,13 @@ class _ObsidianNavigationDrawerState extends State<ObsidianNavigationDrawer> {
             'subKey': 'subtitle.event_predictor',
           },
           {
+            'pageId': 'match-briefing',
+            'index': 64,
+            'icon': Icons.assignment_ind_rounded,
+            'labelKey': 'nav.match_briefing',
+            'subKey': 'subtitle.match_briefing',
+          },
+          {
             'pageId': 'match-planning',
             'index': 31,
             'icon': Icons.draw_rounded,
@@ -348,6 +355,13 @@ class _ObsidianNavigationDrawerState extends State<ObsidianNavigationDrawer> {
             'icon': Icons.format_list_numbered_rounded,
             'labelKey': 'nav.pick_list',
             'subKey': 'subtitle.pick_list',
+          },
+          {
+            'pageId': 'playoff-bracket',
+            'index': 63,
+            'icon': Icons.account_tree_rounded,
+            'labelKey': 'nav.playoff_bracket',
+            'subKey': 'subtitle.playoff_bracket',
           },
           {
             'pageId': 'predictor',

@@ -100,6 +100,10 @@ class AgentService {
   Future<ApiResponse<AiExternalConfig>> saveExternalConfig(Map<String, dynamic> body) async =>
       _map(await api.requestJson('PUT', '/api/local-ai/external', body: body), (d) => AiExternalConfig.fromJson(jsonMap(d)));
 
+  /// Records whether the user says they are 18 or older, which any external AI key needs.
+  Future<ApiResponse<dynamic>> confirmAdult(bool confirmed) =>
+      api.requestJson('PUT', '/api/local-ai/external/adult', body: {'confirmed': confirmed});
+
   Future<ApiResponse<dynamic>> deleteExternalConfig() => api.requestJson('DELETE', '/api/local-ai/external');
 
   Future<ApiResponse<dynamic>> testExternalConfig(Map<String, dynamic> body) =>
