@@ -12,6 +12,7 @@ import '../services/api_service.dart';
 import '../services/image_utils.dart';
 import '../theme/obsidian_responsive.dart';
 import '../theme/obsidian_ui_theme.dart';
+import '../widgets/guest_links_card.dart';
 import '../widgets/obsidian_glass_card.dart';
 import '../widgets/obsidian_user_avatar.dart';
 import '../widgets/ported_page_kit.dart' show confirmPortedAction;
@@ -766,6 +767,8 @@ class _UsersScreenState extends State<UsersScreen> {
                   const SizedBox(height: 16),
                 ],
 
+                GuestLinksCard(apiService: widget.apiService),
+
                 // Search & Filter Controls Card
                 _buildFilterBar(isDesktop),
                 const SizedBox(height: 16),
@@ -1303,7 +1306,7 @@ class _UsersScreenState extends State<UsersScreen> {
 
   String get _reactivationCodeNote => context.tr(
         'users.age_code_note',
-        "Anyone who picks an age under 13 is blocked on that device for 24 hours. If they picked it by mistake, send them a code to enter there. Each code works once, for 24 hours. Only give one to someone you've confirmed is 13 or older.",
+        "Anyone whose birth date makes them under 13 is blocked on that device for 24 hours. If they entered it by mistake, send them a code to enter there. Each code works once, for 24 hours. Only give one to someone you've confirmed is 13 or older.",
       );
 
   Widget _buildCreateUserButton() {

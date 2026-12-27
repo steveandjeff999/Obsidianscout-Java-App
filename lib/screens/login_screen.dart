@@ -3,6 +3,7 @@ import '../theme/obsidian_tokens.dart';
 import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/obsidian_ui_theme.dart';
+import 'guest_link_screen.dart';
 import '../widgets/obsidian_glass_card.dart';
 import '../widgets/reset_password_modal.dart';
 import '../widgets/age_block.dart';
@@ -12,6 +13,7 @@ import '../services/account_manager_service.dart';
 import '../services/api_service.dart';
 import '../services/auth_storage_service.dart';
 import '../services/biometric_auth_service.dart';
+import '../services/guest_service.dart';
 import '../models/account_rules.dart';
 import '../models/api_response.dart';
 
@@ -25,6 +27,7 @@ class LoginScreen extends StatefulWidget {
   /// A saved account whose session ended, to sign back in to.
   final SavedAccount? prefillAccount;
   final bool forcePasswordEntry;
+  final GuestService? guestService;
 
   const LoginScreen({
     super.key,
@@ -34,6 +37,7 @@ class LoginScreen extends StatefulWidget {
     this.onCancel,
     this.prefillAccount,
     this.forcePasswordEntry = false,
+    this.guestService,
   });
 
   @override
@@ -68,9 +72,11 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _keepMeLoggedIn = true;
   bool _regKeepMeLoggedIn = true;
 
-  // The age never leaves the device.
-  int? _regAge;
-  int _regAgeResetCount = 0;
+  final TextEditingController _regBirthDateController = TextEditingController();
+  /// Servers can turn FTC off. Picking it then greys out the rest of the form and says why; the server refuses it too.
+  bool _ftcOffered = true;
+  /// Superadmins keep access on any team, so they can turn FTC back on.
+  bool _ftcSuperadmin = false;
   bool _regAgeBlocked = false;
   bool _regAgreed = false;
   final TextEditingController _regAdminCodeController = TextEditingController();
@@ -88,11 +94,14 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLocked = false;
   bool _isAuthenticatingBiometric = false;
 
+  /// Scouting with a guest link, for people without an account.
+  late final GuestService _guest = widget.guestService ?? GuestService();
+
   @override
   void initState() {
     super.initState();
     final prefill = widget.prefillAccount;
-    _serverUrlController = TextEditingController(text: prefill?.serverUrl ?? widget.apiService.serverUrl);
+    _serverUrlController = TextEditingController(text: prefill?.serverUrl ?? widget.apiService.serverUrl)..addListener(_serverUrlEdited);
     if (widget.addAccountMode) {
       _keepMeLoggedIn = true;
       _regKeepMeLoggedIn = true;
@@ -100,6 +109,7 @@ class _LoginScreenState extends State<LoginScreen> {
         _usernameController.text = prefill.username;
         if (prefill.teamNumber > 0) _teamNumberController.text = prefill.teamNumber.toString();
         _selectedProgram = prefill.program;
+        if (_selectedProgram == 'FTC') _checkFtc();
       }
       // Biometric sign-in is tied to one account, so it is not offered here.
       return;
@@ -110,6 +120,15 @@ class _LoginScreenState extends State<LoginScreen> {
       _usernameController.text = widget.apiService.savedUsername;
     }
     _initBiometrics();
+    // Shows "Continue guest scouting" when a link is still open here.
+    _guest.restore().then((open) {
+      if (open && mounted) setState(() {});
+    });
+  }
+
+  Future<void> _openGuest() async {
+    await openGuestScouting(context, _guest);
+    if (mounted) setState(() {});
   }
 
   Future<void> _initBiometrics() async {
@@ -212,6 +231,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void dispose() {
     _serverUrlController.dispose();
+    _regBirthDateController.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
     _teamNumberController.dispose();
@@ -305,6 +325,74 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  bool get _ftcOff =>
+      !_ftcOffered && (_activeTabIndex == 0 ? _selectedProgram == 'FTC' && !_ftcSuperadmin : _activeTabIndex == 1 && _regProgram == 'FTC');
+
+  Future<void> _checkFtc() async {
+    final url = _serverUrlController.text.trim();
+    final offered = await widget.apiService.isFtcOffered(serverUrl: url);
+    if (mounted && url == _serverUrlController.text.trim()) setState(() => _ftcOffered = offered);
+  }
+
+  /// The answer belongs to the server it came from.
+  void _serverUrlEdited() {
+    if (!_ftcOffered) setState(() => _ftcOffered = true);
+  }
+
+  /// [children] with everything but the program list greyed out, and the notice under it, while FTC is off here.
+  List<Widget> _withFtcNotice(List<Widget> children) => [
+        for (final child in children)
+          if (child is DropdownButtonFormField<String> && child.key == _programKey) ...[
+            child,
+            if (_ftcOff) _buildFtcOffNotice(),
+          ] else
+            _greyWhenFtcOff(child),
+      ];
+
+  static const _programKey = Key('auth-program');
+
+  Widget _greyWhenFtcOff(Widget child) => ExcludeFocus(
+        excluding: _ftcOff,
+        child: IgnorePointer(ignoring: _ftcOff, child: Opacity(opacity: _ftcOff ? 0.4 : 1, child: child)),
+      );
+
+  Widget _buildFtcOffNotice() => Container(
+        key: const Key('ftc-off-notice'),
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: ObsidianUITheme.warningOrange.withValues(alpha: 0.1),
+          border: Border.all(color: ObsidianUITheme.warningOrange),
+          borderRadius: BorderRadius.circular(ObsidianTokens.radius),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              context.tr(
+                'login.ftc_off',
+                "FTC scouting isn't offered on this server at this time. You can still use ObsidianScout for FTC by hosting your own copy.",
+              ),
+              style: TextStyle(color: ObsidianUITheme.getPrimaryTextColor(context)),
+            ),
+            Wrap(
+              children: [
+                TextButton(
+                  onPressed: () => openLegalPage('https://github.com/steveandjeff999', 'Obsidianscout-Java'),
+                  child: Text(context.tr('login.ftc_off_self_host', 'How to host your own')),
+                ),
+                if (_activeTabIndex == 0)
+                  TextButton(
+                    onPressed: () => setState(() => _ftcSuperadmin = true),
+                    child: Text(context.tr('login.ftc_off_superadmin', 'Superadmin sign-in')),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+
   void _handleRegister() async {
     if (!_registerFormKey.currentState!.validate()) return;
     _registerFormKey.currentState!.save();
@@ -330,12 +418,26 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    final age = _regAge;
-    if (age == null) return;
-    final oldEnough = await AgeCheck.passes(AgeCheck.signup, age);
+    final birthDate = AgeCheck.parse(_regBirthDateController.text);
+    if (birthDate == null) return;
+    // Nothing else on the form is sent until this has passed.
+    setState(() => _isSubmitting = true);
+    final serverUrl = _serverUrlController.text.trim();
+    final oldEnough = await AgeCheck.passes(AgeCheck.signup, birthDate, (date) => widget.apiService.checkBirthDate(date, serverUrl: serverUrl));
     if (!mounted) return;
-    setState(() => _regAgeBlocked = !oldEnough);
-    if (!oldEnough) return;
+    setState(() {
+      _isSubmitting = false;
+      _regAgeBlocked = oldEnough == false;
+    });
+    if (oldEnough == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.tr('terms.accept_failed', "That didn't save. Check your connection and try again.")),
+          backgroundColor: ObsidianUITheme.errorRed,
+        ),
+      );
+    }
+    if (oldEnough != true) return;
     if (!_regAgreed) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -359,6 +461,7 @@ class _LoginScreenState extends State<LoginScreen> {
       role: _regRole,
       keepMeLoggedIn: _regKeepMeLoggedIn,
       adminApprovalCode: _regAdminCodeController.text.trim(),
+      birthDate: birthDate,
     );
 
     if (mounted) setState(() => _isSubmitting = false);
@@ -889,8 +992,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 16.0),
 
                   // Submit Button Card
-                  ObsidianGlassCard(
-                    onTap: _isSubmitting ? null : (_activeTabIndex == 0 ? _handleLogin : _handleRegister),
+                  Opacity(
+                    opacity: _ftcOff ? 0.4 : 1,
+                    child: ObsidianGlassCard(
+                    onTap: _isSubmitting || _ftcOff ? null : (_activeTabIndex == 0 ? _handleLogin : _handleRegister),
                     child: Center(
                       child: _isSubmitting
                           ? CircularProgressIndicator(color: ObsidianUITheme.primaryAccent)
@@ -908,6 +1013,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ],
                             ),
+                    ),
                     ),
                   ),
                   if (_activeTabIndex == 0 && _isBiometricAvailable && _isBiometricEnrolled) ...[
@@ -932,6 +1038,17 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ],
                 ],
+                if (!widget.addAccountMode) ...[
+                  const SizedBox(height: 8.0),
+                  TextButton.icon(
+                    key: const Key('guest-link-entry'),
+                    onPressed: _isSubmitting ? null : _openGuest,
+                    icon: const Icon(Icons.link_rounded),
+                    label: Text(_guest.isOpen
+                        ? context.tr('guest.app_continue', 'Continue guest scouting')
+                        : context.tr('guest.app_entry', 'Use a guest link')),
+                  ),
+                ],
                 const SizedBox(height: 8.0),
                 LegalLinks(serverUrl: () => _serverUrlController.text),
               ],
@@ -949,7 +1066,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Form(
       key: _loginFormKey,
       child: Column(
-        children: [
+        children: _withFtcNotice([
           TextFormField(
             controller: _usernameController,
             style: TextStyle(color: primaryTextColor),
@@ -988,6 +1105,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 16.0),
           DropdownButtonFormField<String>(
+            key: _programKey,
             isExpanded: true,
             initialValue: _selectedProgram,
             dropdownColor: surfaceColor,
@@ -1010,7 +1128,11 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
             onChanged: (val) {
               if (val != null) {
-                setState(() => _selectedProgram = val);
+                setState(() {
+                  _selectedProgram = val;
+                  _ftcSuperadmin = false;
+                });
+                if (val == 'FTC') _checkFtc();
               }
             },
           ),
@@ -1047,7 +1169,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ),
-        ],
+        ]),
       ),
     );
   }
@@ -1056,7 +1178,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Form(
       key: _registerFormKey,
       child: Column(
-        children: [
+        children: _withFtcNotice([
           TextFormField(
             controller: _regUsernameController,
             style: TextStyle(color: primaryTextColor),
@@ -1100,6 +1222,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 16.0),
           DropdownButtonFormField<String>(
+            key: _programKey,
             isExpanded: true,
             initialValue: _regProgram,
             dropdownColor: surfaceColor,
@@ -1123,6 +1246,7 @@ class _LoginScreenState extends State<LoginScreen> {
             onChanged: (val) {
               if (val != null) {
                 setState(() => _regProgram = val);
+                if (val == 'FTC') _checkFtc();
               }
             },
           ),
@@ -1210,31 +1334,7 @@ class _LoginScreenState extends State<LoginScreen> {
               onChanged: (val) => setState(() => _regKeepMeLoggedIn = val ?? true),
             ),
           ),
-          KeyedSubtree(
-            key: ValueKey('register-age-$_regAgeResetCount'),
-            child: DropdownButtonFormField<int>(
-              key: const Key('register-age'),
-              initialValue: _regAge,
-              isExpanded: true,
-              dropdownColor: surfaceColor,
-              style: TextStyle(color: primaryTextColor),
-              decoration: InputDecoration(
-                labelText: context.tr('register.age', 'Your age'),
-                labelStyle: TextStyle(color: secondaryTextColor),
-                prefixIcon: Icon(Icons.cake_outlined, color: secondaryTextColor),
-                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: borderColor)),
-                helperText: context.tr(
-                  'register.age_note',
-                  "Your age stays on this device. It is not sent to or stored on our servers, and is only used to follow children's privacy laws.",
-                ),
-                helperMaxLines: 5,
-                helperStyle: TextStyle(color: secondaryTextColor),
-              ),
-              items: ageMenuItems(context),
-              onChanged: (age) => setState(() => _regAge = age),
-              validator: (age) => age == null ? context.tr('register.age_select', 'Select your age') : null,
-            ),
-          ),
+          BirthDateField(key: const Key('register-birth-date'), controller: _regBirthDateController),
           const SizedBox(height: 8.0),
           Material(
             color: Colors.transparent,
@@ -1256,14 +1356,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 "This account can't be created because it would violate our Terms of Service.",
               ),
               serverUrl: () => _serverUrlController.text.trim(),
-              // The age that was refused must not be sent again: it would block the device and waste the one-time code.
+              // The date that was refused must not be sent again: it would block the device and waste the one-time code.
               onCleared: () => setState(() {
                 _regAgeBlocked = false;
-                _regAge = null;
-                _regAgeResetCount++;
+                _regBirthDateController.clear();
               }),
             ),
-        ],
+        ]),
       ),
     );
   }

@@ -18,6 +18,7 @@ import '../services/gamepad_service.dart';
 import '../services/net/link_quality.dart';
 import '../theme/obsidian_ui_theme.dart';
 import '../widgets/adaptive_setting_row.dart';
+import '../widgets/guest_links_card.dart';
 import '../widgets/obsidian_glass_card.dart';
 import '../widgets/terms_gate.dart';
 import '../widgets/obsidian_user_avatar.dart';
@@ -1613,6 +1614,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           DebugConfigCard(apiService: widget.apiService),
           const SizedBox(height: 16),
+
+          if (widget.apiService.isAdmin || widget.apiService.canUseAdminPage('users')) GuestLinksCard(apiService: widget.apiService),
 
           // Season rollover wizard (#98), admins only.
           if (widget.apiService.isAdmin && widget.apiService.hasFeature('season_rollover')) ...[

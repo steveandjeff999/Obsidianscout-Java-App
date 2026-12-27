@@ -58,7 +58,7 @@ class TermsGateDialog extends StatefulWidget {
 }
 
 class _TermsGateDialogState extends State<TermsGateDialog> {
-  int? _age;
+  final _birthDate = TextEditingController();
   bool _blocked = false;
   bool _agreed = false;
   bool _saving = false;
@@ -76,6 +76,7 @@ class _TermsGateDialogState extends State<TermsGateDialog> {
   @override
   void dispose() {
     widget.apiService.termsRequiredNotifier.removeListener(_closeWhenSettled);
+    _birthDate.dispose();
     super.dispose();
   }
 
@@ -90,20 +91,25 @@ class _TermsGateDialogState extends State<TermsGateDialog> {
   }
 
   Future<void> _accept() async {
+    final birthDate = AgeCheck.parse(_birthDate.text);
+    if (birthDate == null) return;
     setState(() {
       _saving = true;
       _failed = false;
     });
-    if (!await AgeCheck.passes(_scope, _age!)) {
+    final serverUrl = widget.apiService.currentServerUrl;
+    final passed = await AgeCheck.passes(_scope, birthDate, (date) => widget.apiService.checkBirthDate(date, serverUrl: serverUrl));
+    if (passed != true) {
       if (mounted) {
         setState(() {
           _saving = false;
-          _blocked = true;
+          _blocked = passed == false;
+          _failed = passed == null;
         });
       }
       return;
     }
-    final accepted = await widget.apiService.acceptTerms();
+    final accepted = await widget.apiService.acceptTerms(birthDate: birthDate);
     if (!mounted || accepted) return;
     setState(() {
       _saving = false;
@@ -132,22 +138,11 @@ class _TermsGateDialogState extends State<TermsGateDialog> {
               style: TextStyle(color: textColor),
             ),
             LegalLinks(serverUrl: () => widget.apiService.currentServerUrl),
-            DropdownButtonFormField<int>(
-              key: ValueKey('terms-age-$_blocked'),
-              initialValue: _age,
-              isExpanded: true,
-              dropdownColor: ObsidianUITheme.getSurfaceColor(context),
-              style: TextStyle(color: textColor),
-              decoration: InputDecoration(
-                labelText: context.tr('register.age', 'Your age'),
-                helperText: context.tr(
-                  'register.age_note',
-                  "Your age stays on this device. It is not sent to or stored on our servers, and is only used to follow children's privacy laws.",
-                ),
-                helperMaxLines: 5,
-              ),
-              items: ageMenuItems(context),
-              onChanged: _saving ? null : (age) => setState(() => _age = age),
+            BirthDateField(
+              key: const Key('terms-birth-date'),
+              controller: _birthDate,
+              enabled: !_saving,
+              onChanged: (_) => setState(() {}),
             ),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
@@ -167,7 +162,7 @@ class _TermsGateDialogState extends State<TermsGateDialog> {
                 serverUrl: () => widget.apiService.currentServerUrl,
                 onCleared: () => setState(() {
                   _blocked = false;
-                  _age = null;
+                  _birthDate.clear();
                 }),
               ),
             if (_failed)
@@ -183,7 +178,7 @@ class _TermsGateDialogState extends State<TermsGateDialog> {
             child: Text(context.tr('terms.sign_out', 'Sign out')),
           ),
           FilledButton(
-            onPressed: _agreed && _age != null && !_saving ? _accept : null,
+            onPressed: _agreed && AgeCheck.parse(_birthDate.text) != null && !_saving ? _accept : null,
             child: Text(context.tr('terms.accept', 'Accept and continue')),
           ),
         ],

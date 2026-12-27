@@ -14,6 +14,7 @@ import 'package:obsidianscout_app/models/team_match_models.dart';
 import 'package:obsidianscout_app/screens/chat_screen.dart';
 import 'package:obsidianscout_app/screens/contact_screen.dart';
 import 'package:obsidianscout_app/screens/login_screen.dart';
+import 'package:obsidianscout_app/services/age_check.dart';
 import 'package:obsidianscout_app/services/api_service.dart';
 import 'package:obsidianscout_app/services/net/net_client.dart' as net;
 import 'package:obsidianscout_app/widgets/obsidian_glass_card.dart';
@@ -23,6 +24,10 @@ class _Api extends ApiService {
   bool loggedIn = true;
   bool acceptWorks = true;
   int registrations = 0;
+  final checked = <String>[];
+  bool ftc = true;
+  DateTime? accepted;
+  DateTime? registeredBirthDate;
   final codes = <String>[];
   String? lastAdminCode;
   ApiResponse<void> registerResult = const ApiResponse.success(null);
@@ -48,7 +53,17 @@ class _Api extends ApiService {
   Future<List<EventModel>> getCachedEvents({int? year}) async => [];
 
   @override
-  Future<bool> acceptTerms() async {
+  Future<bool?> checkBirthDate(DateTime date, {required String serverUrl}) async {
+    checked.add(AgeCheck.format(date));
+    return date.year < 2014;
+  }
+
+  @override
+  Future<bool> isFtcOffered({required String serverUrl}) async => ftc;
+
+  @override
+  Future<bool> acceptTerms({DateTime? birthDate}) async {
+    accepted = birthDate;
     if (acceptWorks) termsRequiredNotifier.value = false;
     return acceptWorks;
   }
@@ -67,8 +82,9 @@ class _Api extends ApiService {
 
   @override
   Future<ApiResponse<void>> register(String username, String password,
-      {required int teamNumber, String program = 'FRC', String? email, String role = 'SCOUT', bool keepMeLoggedIn = false, String? adminApprovalCode}) async {
+      {required int teamNumber, String program = 'FRC', String? email, String role = 'SCOUT', bool keepMeLoggedIn = false, String? adminApprovalCode, DateTime? birthDate}) async {
     registrations++;
+    registeredBirthDate = birthDate;
     lastAdminCode = adminApprovalCode;
     return registerResult;
   }
@@ -144,22 +160,25 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(accept).onPressed, isNull, reason: 'the age is needed too');
-      Future<void> age(String label) async {
-        await tester.ensureVisible(find.byType(DropdownButtonFormField<int>));
+      expect(tester.widget<FilledButton>(accept).onPressed, isNull, reason: 'the birth date is needed too');
+      final birthDate = find.byKey(const Key('terms-birth-date'));
+      Future<void> born(String date) async {
+        await tester.ensureVisible(birthDate);
         await tester.pumpAndSettle();
-        await tester.tap(find.byType(DropdownButtonFormField<int>));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(label).last);
+        await tester.enterText(birthDate, date);
         await tester.pumpAndSettle();
       }
 
-      // Too young: another age doesn't help, a reactivation code does.
-      await age('12');
+      await born('02/30/2010');
+      expect(tester.widget<FilledButton>(accept).onPressed, isNull, reason: 'not a real date');
+
+      // Too young: another date doesn't help, a reactivation code does.
+      await born('05172020');
       await tester.tap(accept);
       await tester.pumpAndSettle();
       expect(find.textContaining("You can't use this account"), findsOneWidget);
-      await age('16');
+      expect(api.accepted, isNull);
+      await born('05/17/2010');
       await tester.tap(accept);
       await tester.pumpAndSettle();
       expect(find.textContaining("You can't use this account"), findsOneWidget);
@@ -171,9 +190,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining("You can't use this account"), findsNothing);
 
-      await age('16');
+      expect(tester.widget<FilledButton>(accept).onPressed, isNull, reason: 'the refused date is cleared');
+      await born('05/17/2010');
       await tester.tap(accept);
       await tester.pumpAndSettle();
+      expect(api.accepted, DateTime(2010, 5, 17));
       expect(find.textContaining("That didn't save"), findsOneWidget);
 
       api.acceptWorks = true;
@@ -206,10 +227,18 @@ void main() {
     test('the prompt follows the server, and accepting sends the current version', () async {
       Map<String, dynamic> me = {'user': {'username': 'a', 'teamNumber': 1}};
       Object? sent;
+      Object? ageSent;
+      var ageCheck = http.Response('{"passed":false}', 200);
+      var status = '{"loggedIn":false}';
       net.NetClient.instance.client = MockClient((request) async {
         switch (request.url.path) {
           case '/api/auth/me':
             return http.Response(jsonEncode(me), 200);
+          case '/api/auth/age-check':
+            ageSent = jsonDecode(request.body);
+            return ageCheck;
+          case '/api/auth/status':
+            return http.Response(status, 200);
           case '/api/auth/terms':
             return http.Response('{"version":"v2","accepted":false}', 200);
           case '/api/auth/terms/accept':
@@ -224,8 +253,23 @@ void main() {
       me = {...me, 'termsAccepted': false};
       await api.fetchCurrentUser();
       expect(api.termsRequiredNotifier.value, isTrue);
-      expect(await api.acceptTerms(), isTrue);
-      expect(sent, {'version': 'v2'});
+      expect(await api.acceptTerms(birthDate: DateTime(2010, 5, 7)), isTrue);
+      expect(sent, {'version': 'v2', 'birthDate': '2010-05-07'});
+
+      Future<bool?> check(DateTime date) => api.checkBirthDate(date, serverUrl: 'https://scout.example/');
+      expect(await check(DateTime(2010, 5, 7)), isFalse);
+      expect(ageSent, {'birthDate': '2010-05-07'});
+      ageCheck = http.Response('{"passed":true}', 200);
+      expect(await check(DateTime(2010, 5, 7)), isTrue);
+      ageCheck = http.Response('{"error":"Enter a valid birth date."}', 400);
+      expect(await check(DateTime(2010, 5, 7)), isNull);
+      ageCheck = http.Response('{}', 404);
+      expect(await check(DateTime(2010, 5, 7)), isTrue, reason: 'an older server: checked here');
+      expect(await check(DateTime.now()), isFalse);
+
+      expect(await api.isFtcOffered(serverUrl: 'scout.example'), isTrue, reason: 'an older server');
+      status = '{"loggedIn":false,"ftc":false}';
+      expect(await api.isFtcOffered(serverUrl: 'scout.example'), isFalse);
       expect(api.termsRequiredNotifier.value, isFalse);
     });
   });
@@ -262,7 +306,51 @@ void main() {
     expect(find.widgetWithText(TextButton, 'Privacy Policy'), findsOneWidget);
   });
 
-  testWidgets('sign-up needs an age and agreement, and under 13 is refused', (tester) async {
+  testWidgets('picking FTC greys out both forms when the server has it off', (tester) async {
+    size(tester, const Size(390, 1800));
+    final api = _Api()
+      ..loggedIn = false
+      ..ftc = false;
+    await tester.pumpWidget(app(Scaffold(body: LoginScreen(apiService: api, onLoginSuccess: () {}))));
+    await tester.pumpAndSettle();
+    final notice = find.byKey(const Key('ftc-off-notice'));
+    ObsidianGlassCard submit(IconData icon) => tester.widget<ObsidianGlassCard>(find.widgetWithIcon(ObsidianGlassCard, icon));
+    Future<void> pick(String from, String to) async {
+      await tester.tap(find.textContaining('$from (FIRST'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('$to (FIRST').last);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.enterText(find.byType(TextFormField).first, 'root');
+    expect(notice, findsNothing);
+    await pick('FRC', 'FTC');
+    expect(notice, findsOneWidget);
+    expect(submit(Icons.login_rounded).onTap, isNull);
+    expect(find.byType(TextFormField).first.hitTestable(), findsNothing);
+    await pick('FTC', 'FRC');
+    expect(notice, findsNothing);
+    expect(submit(Icons.login_rounded).onTap, isNotNull);
+    expect(find.text('root'), findsOneWidget, reason: 'what was typed is kept');
+
+    // A superadmin can still get in.
+    await pick('FRC', 'FTC');
+    await tester.tap(find.text('Superadmin sign-in'));
+    await tester.pumpAndSettle();
+    expect(notice, findsNothing);
+    expect(submit(Icons.login_rounded).onTap, isNotNull);
+
+    await tester.tap(find.text('Create Account'));
+    await tester.pumpAndSettle();
+    expect(notice, findsNothing);
+    await pick('FRC', 'FTC');
+    expect(notice, findsOneWidget);
+    expect(find.text('Superadmin sign-in'), findsNothing);
+    expect(submit(Icons.person_add_rounded).onTap, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sign-up needs a birth date and agreement, and under 13 is refused', (tester) async {
     size(tester, const Size(390, 1800));
     final api = _Api()..loggedIn = false;
     var signedIn = false;
@@ -284,16 +372,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> age(String label) async {
-      await tester.tap(find.byKey(const Key('register-age')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(label).last);
+    Future<void> born(String date) async {
+      await tester.enterText(find.byKey(const Key('register-birth-date')), date);
       await tester.pumpAndSettle();
     }
 
     await submit();
-    expect(find.text('Select your age'), findsOneWidget);
-    await age('18 or older');
+    expect(find.text('Enter your birth date'), findsOneWidget);
+    expect(api.checked, isEmpty);
+    await born('05172000');
+    expect(find.text('05/17/2000'), findsOneWidget);
     await submit();
     expect(find.text('Please agree to the Terms of Service and Privacy Policy'), findsOneWidget);
     expect(api.registrations, 0);
@@ -302,13 +390,14 @@ void main() {
     await submit();
     expect(api.registrations, 1);
     expect(signedIn, isTrue);
+    expect(api.registeredBirthDate, DateTime(2000, 5, 17));
 
-    await age('12');
+    await born('05/17/2020');
     await submit();
     expect(api.registrations, 1);
     expect(find.textContaining('would violate our Terms of Service'), findsOneWidget);
-    // Another age doesn't get past it. A wrong code doesn't either; a good one does.
-    await age('16');
+    // Another date doesn't get past it. A wrong code doesn't either; a good one does.
+    await born('05/17/2010');
     await submit();
     expect(api.registrations, 1);
     Future<void> useCode(String code) async {
@@ -324,15 +413,17 @@ void main() {
     expect(api.registrations, 1);
     await useCode('GOOD');
     expect(find.textContaining('would violate our Terms of Service'), findsNothing);
-    // The refused age is gone, so pressing the button again can't block the device a second time.
+    // The refused date is gone, so pressing the button again can't block the device a second time.
     await submit();
-    expect(find.text('Select your age'), findsOneWidget);
+    expect(find.text('Enter your birth date'), findsOneWidget);
     expect(api.registrations, 1);
-    await age('16');
+    await born('05/17/2010');
     await submit();
     expect(api.registrations, 2);
     expect(api.codes, ['BAD', 'GOOD']);
     expect(api.lastAdminCode, isEmpty);
+
+    expect(find.text('FRC (FIRST Robotics Competition)'), findsOneWidget);
 
     // Every role can enter an approval code.
     expect(find.byKey(const Key('register-admin-code')), findsOneWidget);

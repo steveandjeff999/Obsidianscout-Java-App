@@ -34,6 +34,7 @@ import '../theme/obsidian_ui_theme.dart';
 import '../data/local_store.dart';
 import 'net/server_file_cache.dart';
 import 'account_manager_service.dart';
+import 'age_check.dart';
 import 'auth_storage_service.dart';
 import 'entry_sync.dart' as entry_sync;
 import 'live_refresh.dart';
@@ -1733,6 +1734,7 @@ class ApiService {
     String role = "SCOUT",
     bool keepMeLoggedIn = false,
     String? adminApprovalCode,
+    DateTime? birthDate,
   }) async {
     try {
       final response = await http.post(
@@ -1748,6 +1750,7 @@ class ApiService {
               (email != null && email.trim().isNotEmpty) ? email.trim() : null,
           'keepMeLoggedIn': keepMeLoggedIn,
           if (adminApprovalCode != null && adminApprovalCode.isNotEmpty) 'adminApprovalCode': adminApprovalCode,
+          if (birthDate != null) 'birthDate': AgeCheck.format(birthDate),
         }),
       );
 
@@ -1794,7 +1797,7 @@ class ApiService {
         _startBackgroundSync();
         await _rememberActiveAccount(
             username: username, teamNumber: teamNumber, program: program);
-        await acceptTerms();
+        await acceptTerms(birthDate: birthDate);
         unawaited(fetchCurrentUser().catchError((_) => null));
         unawaited(fetchSettings().catchError((_) => null));
         return const ApiResponse.success(null);
@@ -2882,7 +2885,7 @@ class ApiService {
   bool hasFeature(String key) => !_featuresLoaded || _features.contains(key);
 
   /// Records that the signed-in user accepts the server's current terms.
-  Future<bool> acceptTerms() async {
+  Future<bool> acceptTerms({DateTime? birthDate}) async {
     final epoch = _authEpoch;
     try {
       final uri = Uri.parse('$_currentServerUrl/api/auth/terms');
@@ -2892,7 +2895,7 @@ class ApiService {
       final response = await http.post(
         Uri.parse('$uri/accept'),
         headers: _headers,
-        body: jsonEncode({'version': version}),
+        body: jsonEncode({'version': version, if (birthDate != null) 'birthDate': AgeCheck.format(birthDate)}),
       );
       if (response.statusCode != 200 || epoch != _authEpoch) return false;
       _termsEpoch++;
@@ -3418,6 +3421,40 @@ class ApiService {
     final data = result.data;
     if (result.success && data is Map && data['code'] != null) return ApiResponse.success(data['code'].toString());
     return ApiResponse.error(message: result.message, statusCode: result.statusCode, isOffline: result.isOffline);
+  }
+
+  static String _cleanServerUrl(String url) {
+    final trimmed = url.trim().replaceAll(RegExp(r'/+$'), '');
+    return trimmed.isEmpty || trimmed.startsWith(RegExp('https?://')) ? trimmed : 'https://$trimmed';
+  }
+
+  /// Whether the server accepts someone born on [date]. It doesn't keep the date. Null when it couldn't be checked.
+  Future<bool?> checkBirthDate(DateTime date, {required String serverUrl}) async {
+    try {
+      final response = await http.post(
+        Uri.parse('${_cleanServerUrl(serverUrl)}/api/auth/age-check'),
+        headers: {'Content-Type': 'application/json', 'X-Mobile-App': 'true'},
+        body: jsonEncode({'birthDate': AgeCheck.format(date)}),
+      );
+      if (response.statusCode == 200) return (jsonDecode(response.body) as Map)['passed'] == true;
+      // Older servers don't have this check.
+      if (response.statusCode == 404 || response.statusCode == 405) return AgeCheck.oldEnoughHere(date);
+    } catch (_) {
+      // Offline.
+    }
+    return null;
+  }
+
+  /// Whether FTC teams can sign up on the server. When it doesn't say, they can: it refuses them itself if not.
+  Future<bool> isFtcOffered({required String serverUrl}) async {
+    try {
+      final response = await http
+          .get(Uri.parse('${_cleanServerUrl(serverUrl)}/api/auth/status'), headers: {'X-Mobile-App': 'true'})
+          .timeout(const Duration(seconds: 10));
+      return response.statusCode != 200 || (jsonDecode(response.body) as Map)['ftc'] != false;
+    } catch (_) {
+      return true;
+    }
   }
 
   /// Uses up a reactivation code on the server at [serverUrl]. Works signed out: someone blocked while signing up has no account.

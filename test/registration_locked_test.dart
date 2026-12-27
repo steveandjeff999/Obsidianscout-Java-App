@@ -7,10 +7,8 @@ import 'package:obsidianscout_app/screens/login_screen.dart';
 import 'package:obsidianscout_app/widgets/obsidian_glass_card.dart';
 
 Future<void> fillAgeAndTerms(WidgetTester tester) async {
-  await tester.ensureVisible(find.byKey(const Key('register-age')));
-  await tester.tap(find.byKey(const Key('register-age')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('18 or older').last);
+  await tester.ensureVisible(find.byKey(const Key('register-birth-date')));
+  await tester.enterText(find.byKey(const Key('register-birth-date')), '05/17/2000');
   await tester.pumpAndSettle();
   await tester.ensureVisible(find.byKey(const Key('register-terms')));
   await tester.tap(find.byKey(const Key('register-terms')));
@@ -25,6 +23,12 @@ class _MockRegisterApiService extends ApiService {
   bool get isOnline => true;
 
   @override
+  Future<bool?> checkBirthDate(DateTime date, {required String serverUrl}) async => true;
+
+  @override
+  Future<bool> isFtcOffered({required String serverUrl}) async => true;
+
+  @override
   Future<ApiResponse<void>> register(
     String username,
     String password, {
@@ -34,6 +38,7 @@ class _MockRegisterApiService extends ApiService {
     String role = "SCOUT",
     bool keepMeLoggedIn = false,
     String? adminApprovalCode,
+    DateTime? birthDate,
   }) async {
     if (isRegistrationLocked) {
       return const ApiResponse.error(
