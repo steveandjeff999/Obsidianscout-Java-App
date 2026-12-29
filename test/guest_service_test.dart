@@ -123,6 +123,19 @@ void main() {
     await service.sendWaiting();
     expect(service.status, GuestStatus.full);
     expect(service.entries.single.problem, isNull);
+    server.refuse = null;
+    await service.sendWaiting();
+    expect(service.entries, isEmpty);
+    expect(service.status, GuestStatus.ok, reason: 'it took an entry');
+  });
+
+  test('a link that expired with its session shows as ended', () async {
+    await service.open(address);
+    server.endSessions();
+    server.gone = true;
+    expect(await service.save('match', [{'targetTeamNumber': 1}]), isFalse);
+    expect(service.status, GuestStatus.gone);
+    expect(service.entries.single.problem, isNull);
   });
 
   test("an entry the server won't take is kept but doesn't hold up the others", () async {

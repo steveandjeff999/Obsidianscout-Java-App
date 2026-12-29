@@ -346,6 +346,8 @@ class GuestService extends ChangeNotifier {
       try {
         await _authed('POST', _paths[entry.form]!, body: {'data': entry.data, 'clientId': entry.id});
         _entries = _entries.where((e) => e.id != entry.id).toList();
+        // The link took an entry, so it isn't full or ended any more.
+        _status = GuestStatus.ok;
         await _saveQueue();
         notifyListeners();
       } on GuestException catch (e) {
@@ -379,7 +381,14 @@ class GuestService extends ChangeNotifier {
     } on GuestException catch (e) {
       switch (e.code) {
         case 'GUEST_SESSION_ENDED' when !retried:
-          final reply = await _send('POST', address.serverUrl, 'open', body: {'token': address.token});
+          final dynamic reply;
+          try {
+            reply = await _send('POST', address.serverUrl, 'open', body: {'token': address.token});
+          } on GuestException catch (e) {
+            // A session never outlasts its link, so this is how an expired link shows.
+            if (e.code == 'GUEST_LINK_GONE') _setStatus(GuestStatus.gone);
+            rethrow;
+          }
           if (reply is! Map || reply['requiresPin'] == true) {
             _setStatus(GuestStatus.pinNeeded);
             rethrow;

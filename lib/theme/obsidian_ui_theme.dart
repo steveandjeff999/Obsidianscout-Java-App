@@ -187,25 +187,24 @@ class ObsidianUITheme {
 
   /// Button / control radius.
   static double controlRadius({required bool dark}) {
-    if (ObsidianTokens.isFrosted) return 999.0;
     final r = _presetRadius(dark: dark);
-    if (r == null) return ObsidianTokens.radiusSm;
+    if (r == null) return ObsidianTokens.isFrosted ? 999.0 : ObsidianTokens.radiusSm;
     return parseRadius(r, fallback: ObsidianTokens.radiusSm);
   }
 
   /// Card / dialog / sheet radius.
   static double containerRadius({required bool dark}) {
-    if (ObsidianTokens.isFrosted) return 18.0;
     final r = _presetRadius(dark: dark);
-    if (r == null) return ObsidianTokens.radius;
+    if (r == null) return ObsidianTokens.isFrosted ? 18.0 : ObsidianTokens.radius;
     final v = parseRadius(r, fallback: ObsidianTokens.radius);
-    return v >= 999 ? 12.0 : v.clamp(0.0, 16.0).toDouble();
+    return v >= 999 ? (ObsidianTokens.isFrosted ? 18.0 : 12.0) : v.clamp(0.0, 16.0).toDouble();
   }
 
   /// Input / small-control radius.
   static double smallRadius({required bool dark}) {
-    if (ObsidianTokens.isFrosted) return 12.0;
     final r = _presetRadius(dark: dark);
+    // A theme saved with the old 999px default keeps the frosted corners.
+    if (ObsidianTokens.isFrosted && (r == null || parseRadius(r, fallback: 0) >= 999)) return 12.0;
     if (r == null) return ObsidianTokens.radiusSm;
     return (containerRadius(dark: dark) * 0.6).roundToDouble();
   }

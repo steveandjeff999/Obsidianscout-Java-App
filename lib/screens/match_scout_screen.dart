@@ -1025,6 +1025,7 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
   void _clearWithUndo() {
     final before = Map<String, dynamic>.of(_formData);
     final team = _selectedTeam, match = _selectedMatch;
+    final restoreVoice = _voice.snapshot();
     _resetForm();
     ObsidianFeedback.showUndo(context, message: context.tr('dialog.form_cleared', 'Form cleared'), onUndo: () {
       if (!mounted) return;
@@ -1037,6 +1038,9 @@ class _MatchScoutScreenState extends State<MatchScoutScreen> with WidgetsBinding
           ..clear()
           ..addAll(before);
       });
+      restoreVoice();
+      // Clearing deleted the draft.
+      _scheduleDraftSave();
     });
   }
 

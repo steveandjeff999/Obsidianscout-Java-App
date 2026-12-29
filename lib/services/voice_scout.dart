@@ -188,6 +188,18 @@ class VoiceScout extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Remembers the log and questions, and returns what puts them back after [reset], before anything heard since.
+  VoidCallback snapshot() {
+    final savedLog = log;
+    final savedQuestions = List.of(_questions);
+    return () {
+      _log.insertAll(0, savedLog);
+      if (_log.length > maxLog) _log.removeRange(maxLog, _log.length);
+      _questions.insertAll(0, savedQuestions);
+      notifyListeners();
+    };
+  }
+
   @visibleForTesting
   void handleMessage(Map<String, dynamic> msg) {
     final calls = jsonMaps(jsonMap(msg['toolCall'])['functionCalls']);

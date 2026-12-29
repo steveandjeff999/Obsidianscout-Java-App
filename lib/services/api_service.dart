@@ -2906,6 +2906,30 @@ class ApiService {
     }
   }
 
+  /// Tells the server that the signed-in user gave a birth date it refuses, so it locks the account everywhere and not
+  /// only on this device. The server doesn't keep the date.
+  Future<void> reportRefusedBirthDate(DateTime date) async {
+    try {
+      final birthDate = AgeCheck.format(date);
+      // Servers from before the age check would take this as accepting the terms, so ask this one first.
+      final check = await http.post(
+        Uri.parse('$_currentServerUrl/api/auth/age-check'),
+        headers: _headers,
+        body: jsonEncode({'birthDate': birthDate}),
+      );
+      if (check.statusCode != 200 || (jsonDecode(check.body) as Map)['passed'] != false) return;
+      final current = await http.get(Uri.parse('$_currentServerUrl/api/auth/terms'), headers: _headers);
+      if (current.statusCode != 200) return;
+      await http.post(
+        Uri.parse('$_currentServerUrl/api/auth/terms/accept'),
+        headers: _headers,
+        body: jsonEncode({'version': (jsonDecode(current.body) as Map)['version'], 'birthDate': birthDate}),
+      );
+    } catch (_) {
+      // Offline: this device stays blocked.
+    }
+  }
+
   // User Profile & Settings
   Future<UserModel?> fetchCurrentUser() async {
     final cached = await _getCache("cache_auth_me");
@@ -3423,7 +3447,8 @@ class ApiService {
     return ApiResponse.error(message: result.message, statusCode: result.statusCode, isOffline: result.isOffline);
   }
 
-  static String _cleanServerUrl(String url) {
+  /// [url] as someone typed it, with a scheme and without slashes at the end.
+  static String cleanServerUrl(String url) {
     final trimmed = url.trim().replaceAll(RegExp(r'/+$'), '');
     return trimmed.isEmpty || trimmed.startsWith(RegExp('https?://')) ? trimmed : 'https://$trimmed';
   }
@@ -3432,7 +3457,7 @@ class ApiService {
   Future<bool?> checkBirthDate(DateTime date, {required String serverUrl}) async {
     try {
       final response = await http.post(
-        Uri.parse('${_cleanServerUrl(serverUrl)}/api/auth/age-check'),
+        Uri.parse('${cleanServerUrl(serverUrl)}/api/auth/age-check'),
         headers: {'Content-Type': 'application/json', 'X-Mobile-App': 'true'},
         body: jsonEncode({'birthDate': AgeCheck.format(date)}),
       );
@@ -3449,7 +3474,7 @@ class ApiService {
   Future<bool> isFtcOffered({required String serverUrl}) async {
     try {
       final response = await http
-          .get(Uri.parse('${_cleanServerUrl(serverUrl)}/api/auth/status'), headers: {'X-Mobile-App': 'true'})
+          .get(Uri.parse('${cleanServerUrl(serverUrl)}/api/auth/status'), headers: {'X-Mobile-App': 'true'})
           .timeout(const Duration(seconds: 10));
       return response.statusCode != 200 || (jsonDecode(response.body) as Map)['ftc'] != false;
     } catch (_) {
@@ -3461,7 +3486,7 @@ class ApiService {
   Future<ApiResponse<void>> useReactivationCode(String code, {required String serverUrl}) async {
     try {
       final response = await http.post(
-        Uri.parse('${serverUrl.trim().replaceAll(RegExp(r'/+$'), '')}/api/auth/reactivate'),
+        Uri.parse('${cleanServerUrl(serverUrl)}/api/auth/reactivate'),
         headers: {'Content-Type': 'application/json', 'X-Mobile-App': 'true'},
         body: jsonEncode({'code': code}),
       );

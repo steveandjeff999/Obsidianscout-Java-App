@@ -9,7 +9,7 @@ import 'age_block.dart';
 
 /// Opens the server's own terms or privacy page: each server's operator has their own.
 Future<void> openLegalPage(String serverUrl, String page) async {
-  final uri = Uri.tryParse('${serverUrl.trim().replaceAll(RegExp(r'/+$'), '')}/$page');
+  final uri = Uri.tryParse('${ApiService.cleanServerUrl(serverUrl)}/$page');
   if (uri == null || !uri.hasScheme) return;
   if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
     await launchUrl(uri, mode: LaunchMode.platformDefault);
@@ -98,7 +98,11 @@ class _TermsGateDialogState extends State<TermsGateDialog> {
       _failed = false;
     });
     final serverUrl = widget.apiService.currentServerUrl;
-    final passed = await AgeCheck.passes(_scope, birthDate, (date) => widget.apiService.checkBirthDate(date, serverUrl: serverUrl));
+    final passed = await AgeCheck.passes(_scope, birthDate, (date) async {
+      final answer = await widget.apiService.checkBirthDate(date, serverUrl: serverUrl);
+      if (answer == false) await widget.apiService.reportRefusedBirthDate(date);
+      return answer;
+    });
     if (passed != true) {
       if (mounted) {
         setState(() {

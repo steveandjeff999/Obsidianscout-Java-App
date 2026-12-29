@@ -338,7 +338,7 @@ void main() {
     expect(body['triggerType'], 'new_matches');
     expect(body['executionMode'], 'approval');
     expect(body['cooldownMinutes'], 2);
-    expect(body['eventKey'], isNull);
+    expect(body['eventKey'], '', reason: 'null would keep the old event');
   });
 
   test('daily times are stored in UTC', () {
@@ -518,6 +518,16 @@ void main() {
       expect(v.log.every((r) => r['text']!.length <= VoiceScout.maxText), isTrue);
       v.reset();
       expect(v.log, isEmpty);
+
+      // Undoing a cleared form.
+      v.handleCall('ask_question', {'question': 'Which side?', 'field_id': 'c'});
+      final before = v.log.length;
+      final restore = v.snapshot();
+      v.reset();
+      expect(v.openQuestions, isEmpty);
+      restore();
+      expect(v.log, hasLength(before));
+      expect(v.openQuestions.single.question, 'Which side?');
       v.dispose();
     });
 

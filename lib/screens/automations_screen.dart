@@ -481,7 +481,8 @@ class _AutomationEditorState extends State<AutomationEditor> {
       'filterText': _filter.text.trim(),
       'maxAutonomousPerHour': _number(_cap, 10, 0, 1000),
       'executionMode': _mode,
-      'eventKey': _event.text.trim().isEmpty ? null : _event.text.trim().toLowerCase(),
+      // Empty, not null: null would keep the event the automation had, and empty means the current one.
+      'eventKey': _event.text.trim().toLowerCase(),
     });
     if (!mounted) return;
     if (res.success) {

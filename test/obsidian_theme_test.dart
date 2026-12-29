@@ -158,8 +158,16 @@ void main() {
       expect(ObsidianUITheme.darkTheme.colorScheme.primary, ObsidianTokens.frostedDark.accent);
     });
 
-    test('uses rounded frosted corners regardless of preset', () {
+    test("uses a preset's corner size, as the website does", () {
       ObsidianUITheme.setCustomTheme(ThemePresetModel.fromJson({'name': 'Mine', 'btnRadius': '4px'}));
+      expect(ObsidianUITheme.containerRadius(dark: true), 4.0);
+      expect(ObsidianUITheme.controlRadius(dark: false), 4.0);
+      expect(ObsidianUITheme.smallRadius(dark: true), 2.0);
+      expect(ObsidianUITheme.pillRadius(dark: false), 999.0);
+    });
+
+    test('uses rounded frosted corners when the preset has no corner size', () {
+      ObsidianUITheme.setCustomTheme(ThemePresetModel.fromJson({'name': 'Mine'}));
       expect(ObsidianUITheme.containerRadius(dark: true), 18.0);
       expect(ObsidianUITheme.smallRadius(dark: true), 12.0);
       expect(ObsidianUITheme.controlRadius(dark: false), 999.0);

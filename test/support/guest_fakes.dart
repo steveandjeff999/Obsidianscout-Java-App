@@ -47,6 +47,9 @@ class FakeGuestServer {
 
   void endSessions() => _ended = true;
 
+  /// The link expired, so it can't be opened again either.
+  bool gone = false;
+
   Map<String, dynamic> get info => {
         'linkId': 'link-1',
         'title': 'Saturday volunteers',
@@ -97,6 +100,7 @@ class FakeGuestServer {
     requests.add(request);
     final path = request.url.path.replaceFirst('/api/guest/', '');
     if (path == 'open') {
+      if (gone) return _error(403, 'GUEST_LINK_GONE');
       final body = jsonDecode(request.body) as Map;
       if (pin != null && body['pin'] == null) return _json({'requiresPin': true});
       if (pin != null && body['pin'] != pin) return _error(403, 'GUEST_PIN_WRONG');

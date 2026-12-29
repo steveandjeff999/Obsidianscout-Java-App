@@ -25,6 +25,7 @@ class _Api extends ApiService {
   bool acceptWorks = true;
   int registrations = 0;
   final checked = <String>[];
+  final refused = <String>[];
   bool ftc = true;
   DateTime? accepted;
   DateTime? registeredBirthDate;
@@ -57,6 +58,9 @@ class _Api extends ApiService {
     checked.add(AgeCheck.format(date));
     return date.year < 2014;
   }
+
+  @override
+  Future<void> reportRefusedBirthDate(DateTime date) async => refused.add(AgeCheck.format(date));
 
   @override
   Future<bool> isFtcOffered({required String serverUrl}) async => ftc;
@@ -178,9 +182,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining("You can't use this account"), findsOneWidget);
       expect(api.accepted, isNull);
+      expect(api.refused, ['2020-05-17'], reason: 'the server has to lock the account');
       await born('05/17/2010');
       await tester.tap(accept);
       await tester.pumpAndSettle();
+      expect(api.refused, hasLength(1));
       expect(find.textContaining("You can't use this account"), findsOneWidget);
       expect(find.text('Contact Us'), findsOneWidget);
       await tester.enterText(find.byKey(const Key('age-block-code')), 'GOOD');
@@ -255,6 +261,19 @@ void main() {
       expect(api.termsRequiredNotifier.value, isTrue);
       expect(await api.acceptTerms(birthDate: DateTime(2010, 5, 7)), isTrue);
       expect(sent, {'version': 'v2', 'birthDate': '2010-05-07'});
+
+      // Only a server that refuses the date itself gets it with the terms: an older one would count it as accepting.
+      sent = null;
+      await api.reportRefusedBirthDate(DateTime(2020, 5, 7));
+      expect(sent, {'version': 'v2', 'birthDate': '2020-05-07'});
+      sent = null;
+      ageCheck = http.Response('{}', 404);
+      await api.reportRefusedBirthDate(DateTime(2020, 5, 7));
+      expect(sent, isNull);
+      ageCheck = http.Response('{"passed":false}', 200);
+
+      expect(ApiService.cleanServerUrl(' scout.example/ '), 'https://scout.example');
+      expect(ApiService.cleanServerUrl('http://10.0.0.2:8080'), 'http://10.0.0.2:8080');
 
       Future<bool?> check(DateTime date) => api.checkBirthDate(date, serverUrl: 'https://scout.example/');
       expect(await check(DateTime(2010, 5, 7)), isFalse);
